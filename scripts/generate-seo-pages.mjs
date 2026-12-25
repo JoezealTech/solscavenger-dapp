@@ -607,6 +607,7 @@ function renderPageHtml(page) {
     <div class="cta-row">
       <a class="btn-primary" href="${escapeHtml(page.ctaHref)}">${escapeHtml(page.ctaText)}</a>
       <a class="btn-secondary" href="${escapeHtml(page.secondaryCtaHref)}">${escapeHtml(page.secondaryCtaText)}</a>
+      <a class="btn-secondary" href="https://t.me/SolScavengersbot" rel="noopener noreferrer" target="_blank">Check in Telegram (@SolScavengersbot)</a>
     </div>
     ${comparisonHtml}
     ${sectionsHtml}
