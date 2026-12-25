@@ -1,0 +1,12 @@
+{
+  "rules": [
+    {
+      "pathPattern": "/reclaim",
+      "apiPath": "/api/actions/reclaim"
+    },
+    {
+      "pathPattern": "/",
+      "apiPath": "/api/actions/reclaim"
+    }
+  ]
+}

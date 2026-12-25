@@ -1,0 +1,68 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+firebase-debug.log
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Environment secrets
+.env
+.env.local
+.env.production
+.vercel
+
+# Backend bots, miners, research, and separate tools
+crypto-bounty-hunter/
+phone-lookup/
+sol-arb-bot/
+solpurge-growth-engine/
+solpurge-hd-miner/
+solpurge-telegram-bot/
+solscavenger-twitter-bot/
+scratch/
+.agents/
+.playwright-mcp/
+
+# Python artifacts
+*.py
+*.pyc
+__pycache__/
+venv/
+.venv/
+
+# Scratch & dump files
+clean_extractor.py
+clean_output.txt
+cleanit.txt
+reclaimable_deposits_report.txt
+lookup_number.py
+skills-lock.json
+mobile_competitor_*.png
+screenshot_competitor.png
+homepage_reown.png
+reown_modal_open.png
+phoneinfoga.exe
+*.exe
+marketing/
+SolScavenger_Post_*.jpg
+solscavenger_x_post.jpg
+PHANTOM_WHITELIST_SUBMISSION.txt

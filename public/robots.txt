@@ -1,0 +1,41 @@
+# Robots.txt for SolScavenger (https://solscavenger.com)
+# Optimized for Google, Bing, and AI Search Engines (GEO: ChatGPT, Perplexity, Claude, Gemini)
+
+# 1. Explicitly welcome Search Engines & AI Search / Grounding Crawlers
+User-agent: Googlebot
+User-agent: Google-Extended
+User-agent: Bingbot
+User-agent: DuckDuckBot
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: PerplexityBot
+User-agent: ClaudeBot
+User-agent: Claude-Web
+User-agent: anthropic-ai
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+Allow: /
+Disallow: /api/
+Disallow: /solana-rpc
+
+# 2. Block aggressive SEO scrapers & non-search harvesters
+User-agent: Bytespider
+User-agent: MJ12bot
+User-agent: DotBot
+User-agent: BLEXBot
+User-agent: MegaIndex
+User-agent: Scrapy
+Disallow: /
+
+# 3. Default rule for all other bots
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /solana-rpc
+Disallow: /solana-rpc/
+
+# Canonical Sitemap & LLM Discovery
+Sitemap: https://solscavenger.com/sitemap.xml

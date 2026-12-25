@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+
+  <url>
+    <loc>https://solscavenger.com/</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://solscavenger.com/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://solscavenger.com/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://solscavenger.com/?lang=es" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://solscavenger.com/?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://solscavenger.com/?lang=ja" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://solscavenger.com/?lang=ru" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://solscavenger.com/?lang=fr" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://solscavenger.com/?lang=de" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://solscavenger.com/?lang=id" />
+    <image:image>
+      <image:loc>https://solscavenger.com/og-image.jpg</image:loc>
+      <image:title>SolScavenger - Non-Custodial Solana Rent Recovery &amp; Wallet Cleaner</image:title>
+      <image:caption>Reclaim trapped SOL from empty SPL, Token-2022, and OpenBook DEX accounts with 0-SOL gasless support.</image:caption>
+    </image:image>
+  </url>
+
+  <url>
+    <loc>https://solscavenger.com/sol-incinerator-alternative</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <url>
+    <loc>https://solscavenger.com/claimyoursol-alternative</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <url>
+    <loc>https://solscavenger.com/bonkbot-rent-recovery</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <url>
+    <loc>https://solscavenger.com/trojan-bot-rent-recovery</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <url>
+    <loc>https://solscavenger.com/photon-rent-recovery</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <url>
+    <loc>https://solscavenger.com/bullx-rent-recovery</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <url>
+    <loc>https://solscavenger.com/solana-dust-sweeper</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <url>
+    <loc>https://solscavenger.com/openbook-rent-recovery</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <url>
+    <loc>https://solscavenger.com/revoke-solana-approvals</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <url>
+    <loc>https://solscavenger.com/burn-solana-tokens</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+  <url>
+    <loc>https://solscavenger.com/gasless-solana-rent-recovery</loc>
+    <lastmod>2026-12-21</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+
+</urlset>

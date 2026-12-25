@@ -1,0 +1,32 @@
+# SolScavenger
+
+> Non-custodial Solana rent recovery, empty token account cleaner, OpenBook/Serum DEX OpenOrders reclaimer, Jupiter v1 dust-to-SOL sweeper, and token approval revoker — featuring a read-only pre-connect wallet audit and atomic 0-SOL gasless fee sponsorship.
+
+## Key Facts
+- Website: https://solscavenger.com
+- X / Twitter: https://x.com/solscavenger0
+- Security Policy: https://solscavenger.com/.well-known/security.txt
+- Solana Actions / Blinks Manifest: https://solscavenger.com/actions.json
+- Custody Model: 100% non-custodial; client-side transaction signing via official Solana SPL Token (`TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`) and Token-2022 (`TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb`) CloseAccount instructions.
+- Fee Structure:
+  - Empty SPL, Token-2022, and OpenBook/Serum DEX account closures & Pro Mode burns: transparent **20% protocol service fee** (80% net SOL returned directly to the user's connected wallet in the same atomic transaction; previewed before signing).
+  - Gasless 0-SOL sponsorship: Relayer sponsors ~0.00001 SOL network gas and is atomically reimbursed in the same transaction when a wallet has 0 SOL.
+  - Compressed NFT (cNFT) burns & SPL Token Approval Revokes: **0% protocol fee** (network gas only).
+- Read-Only Pre-Connect Audit: Anyone can paste a public Solana address to check exact recoverable SOL before connecting a wallet.
+- Supported Wallets: Phantom, Solflare, Backpack, OKX Wallet, Trust Wallet, Coinbase Wallet, Exodus, Ledger, and Reown / WalletConnect.
+
+## Guides & Dedicated Pages
+- [Sol-Incinerator Alternative (All-in-One Wallet Cleaner)](https://solscavenger.com/sol-incinerator-alternative): Side-by-side comparison of SolScavenger vs Sol-Incinerator for 0-SOL gasless claims, read-only wallet audit, OpenBook rent, Jupiter v1 dust sweeping, and spam burns.
+- [ClaimYourSOL Alternative (0-SOL Gasless & All-in-One Suite)](https://solscavenger.com/claimyoursol-alternative): Compare SolScavenger vs ClaimYourSOL across gasless 0-SOL recovery, OpenBook mega-rent, read-only audit, Jupiter dust sweeping, and approval revokes.
+- [Bonkbot Rent Recovery Guide](https://solscavenger.com/bonkbot-rent-recovery): Step-by-step guide to reclaiming locked ~0.00204 SOL deposits from Bonkbot Telegram wallets.
+- [Trojan Bot Rent Recovery Guide](https://solscavenger.com/trojan-bot-rent-recovery): Reclaim trapped SOL rent from Trojan on Solana trading bot wallets.
+- [Photon Solana Rent Recovery Guide](https://solscavenger.com/photon-rent-recovery): Recover locked rent deposits accumulated on Photon web trading wallets.
+- [BullX Rent Recovery Guide](https://solscavenger.com/bullx-rent-recovery): Recover trapped SOL rent from BullX Solana trading wallets.
+- [Solana Dust-to-SOL Sweeper](https://solscavenger.com/solana-dust-sweeper): Batch swap low-value token dust into SOL via Jupiter Swap API v1 and close emptied accounts.
+- [OpenBook & Serum DEX Rent Recovery](https://solscavenger.com/openbook-rent-recovery): Reclaim ~0.02336 SOL per forgotten OpenOrders market account (11x standard token rent).
+- [Revoke Solana Token Approvals](https://solscavenger.com/revoke-solana-approvals): Scan and cancel active SPL & Token-2022 delegate allowances.
+- [Burn Solana Spam Tokens & NFTs](https://solscavenger.com/burn-solana-tokens): Permanently incinerate worthless rugpulls, spam airdrops, NFTs, and cNFTs.
+- [Gasless 0-SOL Rent Recovery](https://solscavenger.com/gasless-solana-rent-recovery): How wallets with 0.000000 SOL can reclaim empty account rent without depositing gas first.
+
+## Extended Reference
+- [Full Technical Reference for LLMs](https://solscavenger.com/llms-full.txt)

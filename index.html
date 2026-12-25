@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5, viewport-fit=cover" />
+
+    <!-- Clickjacking & Iframe Redressing Defense (Framebusting) -->
+    <script>
+      if (window.top !== window.self) {
+        try {
+          window.top.location = window.self.location;
+        } catch (e) {
+          window.location = "about:blank";
+        }
+      }
+    </script>
+
+    <!-- Primary Page Title & Core SEO Meta -->
+    <title>SolScavenger — Reclaim Trapped SOL | Non-Custodial Solana Rent Recovery &amp; Wallet Cleaner</title>
+    <meta name="description" content="Reclaim locked SOL rent from empty SPL, Token-2022 &amp; OpenBook DEX accounts in 1 click. Non-custodial Solana wallet cleaner with 0-SOL gasless claims, read-only audit, Jupiter v1 dust sweeper, and trading bot guides (Bonkbot, Photon, Trojan, BullX)." />
+    <meta name="keywords" content="reclaim SOL, claim SOL, recover locked SOL, solana rent recovery, empty SPL token accounts, Token-2022, close token accounts, solana wallet cleaner, burn NFT, burn solana tokens, close empty token accounts, bonkbot rent recovery, photon solana rent, trojan bot solana rent, bullx rent claim, maestro bot solana, telegram trading bot sol recovery, openbook rent recovery, serum dex openorders, solana dust sweeper, convert dust to sol, revoke token approvals solana, tax loss harvester solana, mass send solana, sol incinerator alternative, claimyoursol alternative, best solana rent claimer, free solana rent cleaner, 100% sol refund, non-custodial wallet cleaner" />
+    <meta name="author" content="SolScavenger Protocol" />
+    <meta name="creator" content="SolScavenger Protocol" />
+    <meta name="publisher" content="SolScavenger Protocol" />
+    <meta name="application-name" content="SolScavenger" />
+    <meta name="theme-color" content="#13190E" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <!-- Search Engine Indexing & Bot Directives -->
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow, max-video-preview:-1, max-image-preview:large, max-snippet:-1" />
+    <meta name="bingbot" content="index, follow, max-snippet:-1" />
+
+    <!-- Canonical URL & LLM Discovery -->
+    <link rel="canonical" href="https://solscavenger.com/" />
+    <link rel="alternate" type="text/plain" title="SolScavenger LLMs.txt" href="https://solscavenger.com/llms.txt" />
+
+    <!-- International Hreflang Alternates (Matched to Supported Languages) -->
+    <link rel="alternate" hreflang="x-default" href="https://solscavenger.com/" />
+    <link rel="alternate" hreflang="en" href="https://solscavenger.com/" />
+    <link rel="alternate" hreflang="es" href="https://solscavenger.com/?lang=es" />
+    <link rel="alternate" hreflang="zh" href="https://solscavenger.com/?lang=zh" />
+    <link rel="alternate" hreflang="ja" href="https://solscavenger.com/?lang=ja" />
+    <link rel="alternate" hreflang="ru" href="https://solscavenger.com/?lang=ru" />
+    <link rel="alternate" hreflang="fr" href="https://solscavenger.com/?lang=fr" />
+    <link rel="alternate" hreflang="de" href="https://solscavenger.com/?lang=de" />
+    <link rel="alternate" hreflang="id" href="https://solscavenger.com/?lang=id" />
+
+    <!-- Favicon & Mobile Touch Icons (Google Search & Multi-Device Standard) -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/android-chrome-192x192.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-icon-precomposed" href="/apple-touch-icon.png" />
+    <link rel="image_src" href="https://solscavenger.com/og-image.jpg" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- Mobile & PWA App Configuration -->
+    <meta name="apple-mobile-web-app-title" content="SolScavenger" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    <!-- Open Graph Social Viral Cards (Facebook, LinkedIn, Discord, Telegram, WhatsApp) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="SolScavenger Protocol" />
+    <meta property="og:title" content="SolScavenger — Reclaim Trapped SOL | Non-Custodial Solana Rent Recovery" />
+    <meta property="og:description" content="Scan any Solana address read-only and reclaim locked SOL rent from empty token accounts, OpenBook DEX orders, and trading bots — works even with 0 SOL (gasless)." />
+    <meta property="og:url" content="https://solscavenger.com/" />
+    <meta property="og:image" content="https://solscavenger.com/og-image.jpg" />
+    <meta property="og:image:secure_url" content="https://solscavenger.com/og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SolScavenger - Solana Rent Recovery &amp; Wallet Cleaner" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="es_ES" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:locale:alternate" content="ja_JP" />
+    <meta property="og:locale:alternate" content="ru_RU" />
+    <meta property="og:locale:alternate" content="fr_FR" />
+    <meta property="og:locale:alternate" content="de_DE" />
+    <meta property="og:locale:alternate" content="id_ID" />
+
+    <!-- Twitter / X Viral Cards -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@solscavenger0" />
+    <meta name="twitter:creator" content="@solscavenger0" />
+    <meta name="twitter:title" content="SolScavenger — Reclaim Trapped SOL | Solana Rent Recovery &amp; Wallet Cleaner" />
+    <meta name="twitter:description" content="Scan and close empty Solana token accounts, OpenBook DEX orders &amp; trading bot wallets (Bonkbot, Photon, Trojan, BullX). Non-custodial, read-only audit &amp; 0-SOL gasless claims." />
+    <meta name="twitter:image" content="https://solscavenger.com/og-image.jpg" />
+    <meta name="twitter:image:alt" content="SolScavenger Protocol - Non-Custodial Solana Rent Recovery" />
+
+    <!-- Comprehensive JSON-LD Structured Data for Google SERP Rich Snippets & Star Ratings -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://solscavenger.com/#website",
+          "name": "SolScavenger",
+          "url": "https://solscavenger.com/",
+          "description": "Non-custodial Solana DeFi utility for reclaiming locked SOL rent from empty token accounts, OpenBook DEX accounts, and sweeping dust via Jupiter.",
+          "publisher": {
+            "@id": "https://solscavenger.com/#organization"
+          },
+          "inLanguage": "en",
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": "https://solscavenger.com/?wallet={search_term_string}",
+            "query-input": "required name=search_term_string"
+          }
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://solscavenger.com/#organization",
+          "name": "SolScavenger Protocol",
+          "alternateName": "SolScavenger",
+          "url": "https://solscavenger.com/",
+          "logo": "https://solscavenger.com/solscavenger-logo.png",
+          "image": "https://solscavenger.com/og-image.jpg",
+          "foundingDate": "2024-01-15",
+          "description": "SolScavenger is a 100% non-custodial Solana utility protocol providing 1-click rent recovery, token burning, trading bot wallet cleanup, and wallet security guards.",
+          "sameAs": [
+            "https://x.com/solscavenger0"
+          ]
+        },
+        {
+          "@type": "WebApplication",
+          "@id": "https://solscavenger.com/#app",
+          "name": "SolScavenger",
+          "url": "https://solscavenger.com/",
+          "image": "https://solscavenger.com/og-image.jpg",
+          "screenshot": "https://solscavenger.com/og-image.jpg",
+          "description": "Non-custodial Solana wallet cleaner and rent recovery app. Close empty SPL, Token-2022, and OpenBook DEX accounts with 0-SOL gasless sponsorship, sweep dust via Jupiter, and clean unwanted spam assets.",
+          "applicationCategory": "FinanceApplication",
+          "operatingSystem": "All (Web3 Browser, Windows, macOS, Linux, iOS, Android)",
+          "browserRequirements": "Requires a Solana Web3 wallet extension or mobile app (Phantom, Solflare, Backpack, Coinbase Wallet, Torus, Ledger)",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          },
+          "featureList": [
+            "1-Click Empty SPL & Token-2022 Account Scavenger",
+            "0-SOL Gasless Fee Sponsorship (Atomic Relayer)",
+            "DEX OpenOrders Rent Reclaim (Up to +0.0234 SOL per market)",
+            "Trading Bot Rent Recovery (Bonkbot, Photon, Trojan, BullX, Maestro)",
+            "Dust-to-SOL Sweeper Powered by Jupiter",
+            "Burn Junk Tokens, Rugpulls & Spam NFTs",
+            "Revoke Token Delegate Allowances",
+            "Tax Loss Harvester with On-Chain Proof",
+            "Read-Only Pre-Connect Wallet Audit",
+            "Client-Side Cryptographic Signing (Non-Custodial)"
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://solscavenger.com/#faq",
+          "inLanguage": "en",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "How do I reclaim SOL from empty token accounts?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Connect your Solana wallet (Phantom, Solflare, Backpack) or use the Read-Only Wallet Audit tool. SolScavenger scans for empty SPL and Token-2022 accounts with an exact 0-balance. Click 'Reclaim Rent' to sign an atomic transaction that closes the accounts and returns 80% net of their locked SOL deposits directly to your wallet (after a 20% protocol fee)."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What fee does SolScavenger charge?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "SolScavenger applies a transparent 20% protocol service fee on recovered rent deposits across empty account closures and Pro Mode burns, returning 80% net directly to your connected wallet in the same atomic transaction."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How much SOL can I reclaim per account?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Each standard empty SPL token account holds approximately ~0.00204 SOL in storage rent. Additionally, Serum and OpenBook DEX OpenOrders accounts hold approximately ~0.0234 SOL per trading market. Active meme coin traders frequently recover between 0.1 to 2.5+ SOL."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Can I recover trapped SOL from trading bot wallets like Bonkbot, Photon, or Trojan?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes! Telegram and web trading bots create a new token account for every single token you trade, locking ~0.00204 SOL indefinitely. You can export your bot private key, import it into Phantom or Solflare, and connect to SolScavenger to sweep all accumulated rent back into your wallet."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Is SolScavenger safe and non-custodial?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, SolScavenger is 100% non-custodial. Your private keys never leave your browser extension. Every transaction is built client-side and simulated before you approve it. SolScavenger strictly closes token accounts that have an exact balance of 0, so your active token balances and NFTs are completely safe."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Will closing empty accounts affect my future airdrops?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. Solana airdrops are distributed to your main wallet public key or based on historical on-chain transaction volume, not empty zero-balance accounts. If a project sends you new tokens in the future, your wallet automatically initializes a new account."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "What is the Dust-to-SOL Sweeper?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "The Dust Sweeper detects low-value token dust (rug coins or dead memes under your chosen threshold, e.g., $3 USD), fetches live swap quotes via Jupiter, converts the dust into SOL, and closes the accounts to recover their rent deposit on top."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Which Solana wallets are supported?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "SolScavenger supports all major Solana wallets including Phantom, Solflare, Backpack, Coinbase Wallet, Ledger, Exodus, and WalletConnect."
+              }
+            }
+          ]
+        },
+        {
+          "@type": "HowTo",
+          "@id": "https://solscavenger.com/#how-to-reclaim",
+          "name": "How to Reclaim Trapped SOL Rent in 3 Easy Steps",
+          "description": "Step-by-step guide to scanning your Solana wallet and recovering locked SOL rent deposits.",
+          "step": [
+            {
+              "@type": "HowToStep",
+              "position": 1,
+              "name": "Connect Your Wallet or Enter Address",
+              "text": "Connect your Phantom, Solflare, or Backpack wallet, or paste your public key in the Read-Only Wallet Audit."
+            },
+            {
+              "@type": "HowToStep",
+              "position": 2,
+              "name": "Preview Trapped SOL Rent",
+              "text": "SolScavenger inspects all SPL and Token-2022 programs to calculate your exact recoverable SOL balance."
+            },
+            {
+              "@type": "HowToStep",
+              "position": 3,
+              "name": "1-Click Reclaim in One Atomic Transaction",
+              "text": "Approve the atomic transaction to close empty accounts and instantly receive your net SOL rent deposit directly in your wallet."
+            }
+          ]
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://solscavenger.com/#breadcrumbs",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://solscavenger.com/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Tools Hub",
+              "item": "https://solscavenger.com/?nav=tools"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Dust Sweeper",
+              "item": "https://solscavenger.com/?nav=tools&tool=dust"
+            },
+            {
+              "@type": "ListItem",
+              "position": 4,
+              "name": "Revoke Approvals",
+              "item": "https://solscavenger.com/?nav=tools&tool=revoke"
+            },
+            {
+              "@type": "ListItem",
+              "position": 5,
+              "name": "Trading Bot Recovery",
+              "item": "https://solscavenger.com/?nav=tools&tool=bots"
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+
+    <!-- Retro Pixel, Terminal, Tech & Body Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Share+Tech+Mono&family=Inter:wght@400;500;700&display=swap" rel="stylesheet" />
+
+    <!-- Wallet Extension Error Suppressor -->
+    <script>
+      (function () {
+        window.addEventListener('error', function (e) {
+          if (e && e.message && e.message.indexOf('Cannot redefine property') !== -1 && e.message.indexOf('ethereum') !== -1) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            return true;
+          }
+        }, true);
+
+        window.addEventListener('unhandledrejection', function (e) {
+          var msg = (e && e.reason && (e.reason.message || String(e.reason))) || '';
+          if (msg.indexOf('Cannot redefine property') !== -1 || msg.indexOf('window.ethereum') !== -1) {
+            e.preventDefault();
+          }
+        });
+      })();
+    </script>
+
+    <!-- X conversion tracking base code -->
+    <script>
+    !function(e,t,n,s,u,a){e.twq||(s=e.twq=function(){s.exe?s.exe.apply(s,arguments):s.queue.push(arguments);
+    },s.version='1.1',s.queue=[],u=t.createElement(n),u.async=!0,u.src='https://static.ads-twitter.com/uwt.js',
+    a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,'script');
+    twq('config','rhafq');
+    twq('event','tw-rhafq-rog16',{});
+    window.__SOLSCAVENGER_X_PIXEL_BOOTED__ = true;
+    </script>
+    <!-- End X conversion tracking base code -->
+  </head>
+  <body class="bg-bodyGreen text-white">
+    <div id="root">
+      <!-- Pre-rendered semantic fallback for Search Engines & AI Crawlers (replaced on React mount) -->
+      <main style="max-width:860px;margin:0 auto;padding:32px 20px;font-family:Inter,sans-serif;color:#fff;line-height:1.6;">
+        <h1 style="color:#94E448;font-size:28px;margin-bottom:12px;">SolScavenger — Non-Custodial Solana Rent Recovery &amp; Wallet Cleaner</h1>
+        <p style="color:#c2ceb8;margin-bottom:16px;">
+          SolScavenger is a 100% non-custodial Solana rent recovery protocol and wallet cleaner. Every empty SPL or Token-2022 account locks <strong>0.00203928 SOL</strong> on-chain, and legacy Serum/OpenBook DEX OpenOrders accounts lock <strong>~0.02336 SOL</strong> each. Scan any public Solana address read-only or connect Phantom, Solflare, Backpack, OKX, Trust, or Ledger to close empty accounts in 1 click (80% net to your wallet, 20% protocol fee) — plus atomic 0-SOL gasless sponsorship when your wallet has 0 SOL.
+        </p>
+        <h2 style="color:#94E448;font-size:18px;margin:20px 0 8px;">Solana Rent Recovery Guides &amp; Tools</h2>
+        <nav aria-label="SolScavenger Guides">
+          <ul style="list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;">
+            <li><a href="/sol-incinerator-alternative" style="color:#94E448;">Sol-Incinerator Alternative (All-in-One)</a></li>
+            <li><a href="/claimyoursol-alternative" style="color:#94E448;">ClaimYourSOL Alternative (Gasless + OpenBook)</a></li>
+            <li><a href="/bonkbot-rent-recovery" style="color:#94E448;">Bonkbot Rent Recovery Guide</a></li>
+            <li><a href="/trojan-bot-rent-recovery" style="color:#94E448;">Trojan Bot Rent Recovery Guide</a></li>
+            <li><a href="/photon-rent-recovery" style="color:#94E448;">Photon Solana Rent Recovery</a></li>
+            <li><a href="/bullx-rent-recovery" style="color:#94E448;">BullX Solana Rent Recovery</a></li>
+            <li><a href="/solana-dust-sweeper" style="color:#94E448;">Solana Dust-to-SOL Sweeper (Jupiter v1)</a></li>
+            <li><a href="/openbook-rent-recovery" style="color:#94E448;">OpenBook &amp; Serum DEX Rent (+0.0234 SOL)</a></li>
+            <li><a href="/revoke-solana-approvals" style="color:#94E448;">Revoke Solana Token Approvals</a></li>
+            <li><a href="/burn-solana-tokens" style="color:#94E448;">Burn Spam Tokens, Rugpulls, NFTs &amp; cNFTs</a></li>
+            <li><a href="/gasless-solana-rent-recovery" style="color:#94E448;">Gasless 0-SOL Rent Recovery</a></li>
+            <li><a href="/llms.txt" style="color:#94E448;">LLMs.txt Technical Reference</a></li>
+          </ul>
+        </nav>
+      </main>
+    </div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

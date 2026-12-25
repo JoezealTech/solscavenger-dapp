@@ -1,0 +1,9 @@
+Contact: mailto:security@solscavenger.com
+Contact: https://x.com/solscavenger0
+Expires: 2027-12-31T23:59:59.000Z
+Encryption: https://solscavenger.com/pgp-key.txt
+Preferred-Languages: en
+Canonical: https://solscavenger.com/.well-known/security.txt
+Policy: https://solscavenger.com/#docs/security
+Acknowledgments: https://solscavenger.com/#docs/security
+Hiring: https://solscavenger.com/#careers

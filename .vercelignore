@@ -1,0 +1,55 @@
+# ========================================================
+# Vercel Deployment Ignore Rules (Production Hardened)
+# ========================================================
+# Only website files (src/, public/, index.html, package.json, vite.config.js, vercel.json)
+# are deployed. All background bots, miners, OSINT tools, scratch dumps,
+# and Python engines are strictly excluded from Vercel production.
+
+# 1. Non-website backend tools, bots, and research folders
+node_modules/
+dist/
+dist-ssr/
+crypto-bounty-hunter/
+phone-lookup/
+sol-arb-bot/
+solpurge-growth-engine/
+solpurge-hd-miner/
+solpurge-telegram-bot/
+solscavenger-twitter-bot/
+scratch/
+.agents/
+.playwright-mcp/
+
+# 2. Python files, environments, and caches
+*.py
+*.pyc
+__pycache__/
+venv/
+.venv/
+
+# 3. Executables, scripts, and logs
+*.exe
+*.sh
+*.ps1
+*.log
+firebase-debug.log
+
+# 4. Root debug dumps, reports, and scratch text
+clean_output.txt
+cleanit.txt
+clean_extractor.py
+reclaimable_deposits_report.txt
+lookup_number.py
+skills-lock.json
+
+# 5. Root screenshots and competitor media (all web assets live in /public)
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+!public/
+
+# 6. Secrets & Local Vercel Cache
+.env*
+!.env.example
+.vercel/

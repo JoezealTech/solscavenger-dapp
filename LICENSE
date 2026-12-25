@@ -1,0 +1,25 @@
+Copyright (c) 2026 Corexor Technologies Ltd. All Rights Reserved.
+
+SOURCE-AVAILABLE / REVIEW-ONLY LICENSE
+
+This repository is made publicly visible strictly for security verification,
+on-chain transparency, and ecosystem grant/developer review of SolScavenger
+(https://solscavenger.com).
+
+Without prior written permission from Corexor Technologies Ltd, you may NOT:
+1. Copy, reproduce, modify, redistribute, or deploy this source code, UI/UX
+   design, brand assets, logos, or artwork in any competing, commercial, or
+   publicly hosted application.
+2. Rebrand, clone, or mirror SolScavenger or @SolScavengersbot.
+
+Permitted uses:
+- Reading, inspecting, and auditing the source code to verify non-custodial
+  Solana transaction safety and instruction integrity.
+- Reviewing the codebase for Solana Foundation, Superteam, Helius, and wallet
+  security/whitelist evaluations.
+
+Note: Selected standalone public-good SDK components (such as the 0-SOL
+Gasless CloseAccount Relayer SDK) may be published separately under an
+explicit open-source license when formally released by Corexor Technologies Ltd.
+
+Contact: https://solscavenger.com | https://x.com/solscavenger0

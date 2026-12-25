@@ -1,0 +1,42 @@
+{
+  "name": "solscavenger",
+  "description": "SolScavenger — Reclaim Trapped SOL from Empty Token Accounts",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "esbuild api/_sponsorSource.js --bundle --platform=node --target=node18 --format=esm \"--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);\" --outfile=api/sponsor.js && esbuild api/actions/_reclaimSource.js --bundle --platform=node --target=node18 --format=esm \"--banner:js=import { createRequire } from 'module'; const require = createRequire(import.meta.url);\" --outfile=api/actions/reclaim.js && vite build",
+    "lint": "oxlint",
+    "seo:generate": "node scripts/generate-seo-pages.mjs",
+    "seo:indexnow": "node scripts/ping-indexnow.mjs",
+    "test:smoke": "node scratch/smoke_test.js",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@bonfida/spl-name-service": "^4.0.1",
+    "@reown/appkit": "^1.8.23",
+    "@reown/appkit-adapter-solana": "^1.8.23",
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.98.4",
+    "@vitejs/plugin-react": "^6.1.0",
+    "@walletconnect/universal-provider": "^2.24.0",
+    "@walletconnect/utils": "^2.24.0",
+    "buffer": "^6.0.3",
+    "canvas-confetti": "^1.9.4",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "vite": "^8.2.2"
+  },
+  "overrides": {
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "bip39": "^3.1.0",
+    "ed25519-hd-key": "^2.0.0",
+    "esbuild": "^0.28.2",
+    "oxlint": "^1.79.0"
+  }
+}
