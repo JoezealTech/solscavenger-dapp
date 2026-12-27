@@ -95,6 +95,126 @@ export default function FunMode({
         padding: '0 0.75rem'
       }}
     >
+      {/* Read-Only Hero Scanner Bar (Zero Wallet Connect Required) */}
+      {!walletConnected && showAuditBar && (
+        <div
+          style={{
+            marginBottom: '0.85rem',
+            background: '#13190E',
+            border: '1px solid rgba(148, 228, 72, 0.35)',
+            borderRadius: '8px',
+            padding: '0.85rem 1rem',
+            fontFamily: 'var(--font-ui)',
+            boxShadow: '0 6px 20px rgba(0, 0, 0, 0.25)'
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px', marginBottom: '0.55rem', fontSize: '11.5px' }}>
+            <span style={{ color: '#94E448', fontWeight: 700, letterSpacing: '0.05em' }}>
+              READ-ONLY SCANNER · NO WALLET CONNECT
+            </span>
+            <a
+              href="https://github.com/JoezealTech/solscavenger-dapp"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: 'rgba(255, 255, 255, 0.72)', textDecoration: 'underline', fontWeight: 500 }}
+            >
+              Open-Source on GitHub
+            </a>
+          </div>
+
+          <form onSubmit={handleAuditSubmit} style={{ display: 'flex', gap: '8px', position: 'relative' }}>
+            <div style={{ position: 'absolute', left: '-9999px', opacity: 0, height: 0, width: 0, pointerEvents: 'none' }} aria-hidden="true">
+              <input
+                type="text"
+                name="hp_bot_trap_field"
+                tabIndex="-1"
+                value={botTrap}
+                onChange={(e) => setBotTrap(e.target.value)}
+                autoComplete="off"
+              />
+            </div>
+            <input
+              id="wallet-audit-input"
+              type="text"
+              value={auditAddress}
+              onChange={(e) => {
+                setAuditValidationError('');
+                if (onAuditAddressChange) onAuditAddressChange(e.target.value);
+              }}
+              placeholder="Paste any public Solana address to inspect dormant accounts..."
+              autoComplete="off"
+              spellCheck="false"
+              style={{
+                flex: 1,
+                background: '#0B1008',
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                borderRadius: '6px',
+                padding: '10px 12px',
+                color: '#FFFFFF',
+                fontSize: '12.5px',
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                outline: 'none',
+                minWidth: 0
+              }}
+            />
+            <button
+              type="submit"
+              disabled={auditLoading || !auditAddress.trim()}
+              style={{
+                padding: '10px 18px',
+                borderRadius: '6px',
+                border: 'none',
+                background: '#94E448',
+                color: '#0a1508',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: auditLoading ? 'wait' : 'pointer',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              {auditLoading ? 'Scanning...' : 'Scan'}
+            </button>
+          </form>
+
+          {(auditValidationError || auditError) && (
+            <div style={{ marginTop: '8px', fontSize: '12px', color: '#fca5a5' }}>
+              {auditValidationError || auditError}
+            </div>
+          )}
+
+          {auditResult && !auditError && (
+            <div style={{ marginTop: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', fontSize: '12.5px' }}>
+              {auditResult.count === 0 ? (
+                <span style={{ color: '#86efac' }}>Clean wallet — 0 empty accounts found.</span>
+              ) : (
+                <>
+                  <span style={{ color: '#FFFFFF' }}>
+                    Found <strong style={{ color: '#94E448' }}>{auditResult.count} empty accounts</strong> —{' '}
+                    <strong style={{ color: '#94E448' }}>{auditNetSol.toFixed(4)} SOL</strong> net (~${(auditNetSol * currentSolPrice).toFixed(2)})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => { sound.playTick(); if (onConnectWallet) onConnectWallet(); else openModal(); }}
+                    style={{
+                      padding: '6px 12px',
+                      borderRadius: '6px',
+                      border: 'none',
+                      background: '#94E448',
+                      color: '#0a1508',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Connect to Claim
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Folder-style Flush Top-Left Tabs */}
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: '2px' }}>
         <button
@@ -374,111 +494,6 @@ export default function FunMode({
           </>
         )}
       </div>
-
-      {/* Optional Expandable Read-Only Audit Drawer (Hidden by Default for Ultra-Clean Front View) */}
-      {!walletConnected && showAuditBar && (
-        <div
-          style={{
-            marginTop: '0.6rem',
-            background: '#13190E',
-            border: '1px solid rgba(148, 228, 72, 0.25)',
-            borderRadius: '8px',
-            padding: '0.85rem 1rem',
-            fontFamily: 'var(--font-ui)'
-          }}
-        >
-          <form onSubmit={handleAuditSubmit} style={{ display: 'flex', gap: '8px', position: 'relative' }}>
-            <div style={{ position: 'absolute', left: '-9999px', opacity: 0, height: 0, width: 0, pointerEvents: 'none' }} aria-hidden="true">
-              <input
-                type="text"
-                name="hp_bot_trap_field"
-                tabIndex="-1"
-                value={botTrap}
-                onChange={(e) => setBotTrap(e.target.value)}
-                autoComplete="off"
-              />
-            </div>
-            <input
-              id="wallet-audit-input"
-              type="text"
-              value={auditAddress}
-              onChange={(e) => {
-                setAuditValidationError('');
-                if (onAuditAddressChange) onAuditAddressChange(e.target.value);
-              }}
-              placeholder="Paste public Solana address to check trapped rent..."
-              autoComplete="off"
-              spellCheck="false"
-              style={{
-                flex: 1,
-                background: '#0B1008',
-                border: '1px solid rgba(255, 255, 255, 0.14)',
-                borderRadius: '6px',
-                padding: '9px 12px',
-                color: '#FFFFFF',
-                fontSize: '12.5px',
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                outline: 'none',
-                minWidth: 0
-              }}
-            />
-            <button
-              type="submit"
-              disabled={auditLoading || !auditAddress.trim()}
-              style={{
-                padding: '9px 16px',
-                borderRadius: '6px',
-                border: 'none',
-                background: '#94E448',
-                color: '#0a1508',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: auditLoading ? 'wait' : 'pointer',
-                whiteSpace: 'nowrap'
-              }}
-            >
-              {auditLoading ? 'Scanning...' : 'Audit'}
-            </button>
-          </form>
-
-          {(auditValidationError || auditError) && (
-            <div style={{ marginTop: '8px', fontSize: '12px', color: '#fca5a5' }}>
-              {auditValidationError || auditError}
-            </div>
-          )}
-
-          {auditResult && !auditError && (
-            <div style={{ marginTop: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', fontSize: '12.5px' }}>
-              {auditResult.count === 0 ? (
-                <span style={{ color: '#86efac' }}>Clean wallet — 0 empty accounts found.</span>
-              ) : (
-                <>
-                  <span style={{ color: '#FFFFFF' }}>
-                    Found <strong style={{ color: '#94E448' }}>{auditResult.count} empty accounts</strong> —{' '}
-                    <strong style={{ color: '#94E448' }}>{auditNetSol.toFixed(4)} SOL</strong> net (~${(auditNetSol * currentSolPrice).toFixed(2)})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => { sound.playTick(); if (onConnectWallet) onConnectWallet(); else openModal(); }}
-                    style={{
-                      padding: '6px 12px',
-                      borderRadius: '6px',
-                      border: 'none',
-                      background: '#94E448',
-                      color: '#0a1508',
-                      fontSize: '12px',
-                      fontWeight: 700,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Connect to Claim
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 }
