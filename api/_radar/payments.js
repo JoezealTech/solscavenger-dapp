@@ -319,3 +319,75 @@ export async function verifyTxManually(txSig, userId, token) {
   }
   return { ok: true, message: '✅ Transaction verified and activated!' };
 }
+
+/**
+ * One-tap "I've Paid — Check Now" scanner: inspects the latest 10 incoming txs
+ * on TREASURY_WALLET and settles the user's pending intent automatically (no TX hash paste needed!).
+ */
+export async function checkIntentOnChain(intentId, userId, token) {
+  const rl = await redisCmd('SET', `rl:chkpay:${userId}`, '1', 'EX', 10, 'NX');
+  if (rl !== 'OK') {
+    return { ok: false, message: '⏳ Please wait 10 seconds before checking again.' };
+  }
+
+  const intent = await getJson(`pay:intent:${intentId}`);
+  if (!intent) {
+    return {
+      ok: false,
+      message: 'ℹ️ This invoice was either already activated or expired.\nCheck your plan with <code>/status</code> or tap <code>/upgrade</code> for a fresh invoice.'
+    };
+  }
+
+  try {
+    const sigs = await rpcCall('getSignaturesForAddress', [TREASURY_WALLET, { limit: 8 }], 6000);
+    if (!Array.isArray(sigs) || sigs.length === 0) {
+      return { ok: false, message: '⏳ No incoming SOL transfer seen yet. Wait 10 seconds after sending and tap Check Now again.' };
+    }
+
+    const minAllowed = Math.floor(intent.lamports * 0.99);
+    const createdSec = Math.floor((intent.createdAt || Date.now() - 1800000) / 1000) - 60;
+
+    for (const s of sigs) {
+      if (s?.err || !s?.signature) continue;
+      if (s.blockTime && s.blockTime < createdSec) break;
+      const already = await redisCmd('GET', `pay:tx:${s.signature}`);
+      if (already) continue;
+
+      const tx = await rpcCall(
+        'getTransaction',
+        [s.signature, { maxSupportedTransactionVersion: 0, encoding: 'jsonParsed', commitment: 'confirmed' }],
+        5000
+      ).catch(() => null);
+      if (!tx || tx?.meta?.err) continue;
+
+      const keys = (tx?.transaction?.message?.accountKeys || []).map((k) => (typeof k === 'string' ? k : k?.pubkey));
+      const idx = keys.indexOf(TREASURY_WALLET);
+      if (idx < 0) continue;
+
+      const delta = Number(tx?.meta?.postBalances?.[idx] || 0) - Number(tx?.meta?.preBalances?.[idx] || 0);
+      if (delta < minAllowed) continue;
+
+      // Match either memo or exact micro-lamport tag (within +/- 500 lamports)
+      let memoMatch = false;
+      for (const ix of tx?.transaction?.message?.instructions || []) {
+        if (MEMO_PROGRAM_IDS.has(ix?.programId) && typeof ix?.parsed === 'string') {
+          if (ix.parsed.toUpperCase().includes(intent.memo)) { memoMatch = true; break; }
+        }
+      }
+      const amtMatch = Math.abs(delta - intent.lamports) <= 500;
+      if (!memoMatch && !amtMatch) continue;
+
+      const res = await settlePayment(intent, s.signature, token);
+      if (res.ok) {
+        return { ok: true, message: '✅ Payment detected on-chain and activated!' };
+      }
+    }
+  } catch (err) {
+    return { ok: false, message: `⚠️ RPC check busy — try again in 5s or use <code>/verify &lt;tx_signature&gt;</code>.` };
+  }
+
+  return {
+    ok: false,
+    message: `⏳ Payment of <code>${(intent.lamports / 1e9).toFixed(6)} SOL</code> not confirmed on Solana yet.\nWait 5–10 seconds after sending, then tap <b>Check Now</b> again (or paste <code>/verify &lt;tx_signature&gt;</code>).`
+  };
+}

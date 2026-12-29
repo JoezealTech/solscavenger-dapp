@@ -28,13 +28,13 @@ import {
   getActiveSponsor,
   setActiveSponsor,
   createPaymentIntent,
-  verifyTxManually
+  verifyTxManually,
+  checkIntentOnChain
 } from './payments.js';
 import { syncWebhookAddresses } from './helius.js';
 import {
   buildWelcomeCard,
   buildTokenScanCard,
-  buildDeepBundleCard,
   buildRentBridgeCard,
   buildUpgradeMenuCard,
   buildCheckoutCard,
@@ -49,10 +49,10 @@ function isGroupChat(chat) {
   return chat?.type === 'group' || chat?.type === 'supergroup';
 }
 
-async function runTokenScanAndSend({ token, chatId, mint, messageId = null, isGroup = false, forceRefresh = false }) {
+async function runTokenScanAndSend({ token, chatId, mint, messageId = null, isGroup = false, forceRefresh = false, tab = 'ov', bundleAudit = null }) {
   const [scan, sub, sponsor] = await Promise.all([
     scanToken(mint, { forceRefresh }),
-    getSubscription(isGroup ? chatId : chatId),
+    getSubscription(chatId),
     getActiveSponsor()
   ]);
 
@@ -75,7 +75,7 @@ async function runTokenScanAndSend({ token, chatId, mint, messageId = null, isGr
     return sendHtml(token, chatId, msg, kb);
   }
 
-  const card = buildTokenScanCard(scan, { sponsor, adFree: Boolean(sub?.adFree), isGroup });
+  const card = buildTokenScanCard(scan, { tab, bundleAudit, sponsor, adFree: Boolean(sub?.adFree), isGroup });
   if (messageId) return editHtml(token, chatId, messageId, card.text, card.reply_markup);
   return sendHtml(token, chatId, card.text, card.reply_markup);
 }
@@ -167,33 +167,59 @@ export async function handleCallbackQuery(token, cbQuery) {
 
   if (!chatId) return;
 
+  if (data === 'cb:home') {
+    await answerCb(token, cbQuery.id);
+    const sub = await getSubscription(userId);
+    const welcome = buildWelcomeCard(RADAR_BOT_USERNAME, sub.isPro);
+    return sendPhotoHtml(token, chatId, RADAR_BANNER_URL, welcome.caption, welcome.reply_markup);
+  }
+
+  // 4-Tab in-place token terminal switcher: cb:tab:<ov|sf|bd|tr>:<mint>
+  if (data.startsWith('cb:tab:')) {
+    const [, , tab, mint] = data.split(':');
+    if (tab === 'bd') {
+      const sub = await getSubscription(userId);
+      if (!sub.isPro) {
+        const rl = await redisCmd('SET', `rl:bundle:${userId}`, '1', 'EX', 20, 'NX');
+        if (rl !== 'OK') {
+          return answerCb(token, cbQuery.id, 'Free tier: 1 Deep Bundle audit every 20s. Upgrade Pro (0.10 SOL/mo) for unlimited!', true);
+        }
+      }
+      await answerCb(token, cbQuery.id, 'Running slot-level bundle & sniper audit...');
+      const bundleAudit = await deepBundleAudit(mint);
+      return runTokenScanAndSend({ token, chatId, mint, messageId, isGroup, tab: 'bd', bundleAudit });
+    }
+    await answerCb(token, cbQuery.id);
+    return runTokenScanAndSend({ token, chatId, mint, messageId, isGroup, tab });
+  }
+
   if (data.startsWith('cb:demo:') || data.startsWith('cb:ref:')) {
     const mint = data.split(':')[2];
     const isRefresh = data.startsWith('cb:ref:');
-    await answerCb(token, cbQuery.id, isRefresh ? 'Refreshing live Solana data...' : 'Scanning $BONK demo...');
+    await answerCb(token, cbQuery.id, isRefresh ? 'Refreshing live Solana data...' : 'Scanning $BONK live...');
     return runTokenScanAndSend({
       token,
       chatId,
       mint,
       messageId: isRefresh ? messageId : null,
       isGroup,
-      forceRefresh: isRefresh
+      forceRefresh: isRefresh,
+      tab: 'ov'
     });
   }
 
   if (data.startsWith('cb:bnd:')) {
     const mint = data.split(':')[2];
-    const sub = await getSubscription(userId);
-    if (!sub.isPro) {
-      const rl = await redisCmd('SET', `rl:bundle:${userId}`, '1', 'EX', 30, 'NX');
-      if (rl !== 'OK') {
-        return answerCb(token, cbQuery.id, 'Free tier: 1 Deep Bundle audit every 30s. Upgrade Pro for unlimited!', true);
-      }
-    }
     await answerCb(token, cbQuery.id, 'Running slot-level bundle & insider audit...');
-    const [audit, scan] = await Promise.all([deepBundleAudit(mint), scanToken(mint).catch(() => null)]);
-    const card = buildDeepBundleCard(audit, scan?.symbol || shortAddr(mint));
-    return editHtml(token, chatId, messageId, card.text, card.reply_markup);
+    const bundleAudit = await deepBundleAudit(mint);
+    return runTokenScanAndSend({ token, chatId, mint, messageId, isGroup, tab: 'bd', bundleAudit });
+  }
+
+  if (data.startsWith('cb:chkpay:')) {
+    const intentId = data.split(':')[2];
+    await answerCb(token, cbQuery.id, 'Checking Solana Mainnet for your transfer...');
+    const res = await checkIntentOnChain(intentId, userId, token);
+    return sendHtml(token, chatId, res.message);
   }
 
   if (data.startsWith('cb:bb:')) {
@@ -259,7 +285,7 @@ export async function handleCallbackQuery(token, cbQuery) {
       return sendHtml(token, chatId, card.text, card.reply_markup);
     }
     if (section === 'donate') {
-      const card = buildDonateCard();
+      const card = buildDonateCard(isGroup);
       return sendHtml(token, chatId, card.text, card.reply_markup);
     }
     if (section === 'ref') {
@@ -280,7 +306,7 @@ export async function handleCallbackQuery(token, cbQuery) {
       createPaymentIntent({ chatId, userId, tierId }),
       fetchSolPriceUsd()
     ]);
-    const card = buildCheckoutCard(intent, solPrice);
+    const card = buildCheckoutCard(intent, solPrice, isGroup);
     return sendHtml(token, chatId, card.text, card.reply_markup);
   }
 
@@ -353,9 +379,8 @@ export async function handleMessage(token, message) {
     const match = argRest.match(BASE58_ADDR_RE);
     if (!match) return sendHtml(token, chatId, `🔬 Usage: <code>/bundle &lt;Solana_Token_CA&gt;</code>`);
     const mint = match[1];
-    const [audit, scan] = await Promise.all([deepBundleAudit(mint), scanToken(mint).catch(() => null)]);
-    const card = buildDeepBundleCard(audit, scan?.symbol || shortAddr(mint));
-    return sendHtml(token, chatId, card.text, card.reply_markup);
+    const bundleAudit = await deepBundleAudit(mint);
+    return runTokenScanAndSend({ token, chatId, mint, isGroup, tab: 'bd', bundleAudit });
   }
 
   // /track <wallet> [label]
@@ -497,7 +522,7 @@ export async function handleMessage(token, message) {
 
   // /donate or /tip
   if (cmdRaw === '/donate' || cmdRaw === '/tip') {
-    const card = buildDonateCard();
+    const card = buildDonateCard(isGroup);
     return sendHtml(token, chatId, card.text, card.reply_markup);
   }
 

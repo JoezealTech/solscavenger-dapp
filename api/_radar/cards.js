@@ -1,8 +1,9 @@
 /**
  * api/_radar/cards.js
- * Pro Terminal-Grade Telegram HTML Card Formatters (Rick / Phanes / Cielo / RayBot style).
- * Uses native Telegram <blockquote>, <blockquote expandable>, aligned <code> blocks,
- * visual risk meters, whale buy bars, 2x2 Quick-Buy affiliate buttons, and dynamic sponsor footers.
+ * Next-Level 2026 Terminal-Grade Telegram UI (Trojan + GMGN + Phanes + Bot API copy_text + Mini-App Checkout).
+ * - Zero invalid `solana:` button URLs (100% compliant HTTPS / Telegram Mini App / native copy_text!)
+ * - In-place 4-tab token terminal (Overview | Safety | Bundle | Trade) — zero chat spam!
+ * - Buy/Sell pressure bars, 10-block safety meters, whale bars & instant 1-tap clipboard copy buttons.
  */
 
 import {
@@ -21,6 +22,14 @@ import { escapeHtml, shortAddr, fmtUsd, fmtPrice, fmtPct, fmtAge } from './teleg
 function scoreMeter(score) {
   const filled = Math.max(0, Math.min(10, Math.round(score / 10)));
   return `${'▰'.repeat(filled)}${'▱'.repeat(10 - filled)}`;
+}
+
+function pressureBar(buys, sells) {
+  const total = Number(buys || 0) + Number(sells || 0);
+  if (total <= 0) return { bar: '⬜⬜⬜⬜⬜⬜⬜⬜', buyPct: 50 };
+  const buyPct = Math.round((Number(buys || 0) / total) * 100);
+  const g = Math.max(0, Math.min(8, Math.round((buyPct / 100) * 8)));
+  return { bar: `${'🟩'.repeat(g)}${'🟥'.repeat(8 - g)}`, buyPct };
 }
 
 function dexBadge(dexId) {
@@ -49,7 +58,36 @@ function buildSponsorLine(sponsor) {
   if (sponsor && sponsor.text && sponsor.url) {
     return `🔥 <b>Sponsored:</b> <a href="${escapeHtml(sponsor.url)}">${escapeHtml(sponsor.text)}</a>`;
   }
-  return `📡 <i>Powered by</i> <a href="https://t.me/${RADAR_BOT_USERNAME}">@${RADAR_BOT_USERNAME}</a> · <a href="https://t.me/${RADAR_BOT_USERNAME}?start=sponsor">Book Ad Slot</a>`;
+  return `📡 <i>Powered by</i> <a href="https://t.me/${RADAR_BOT_USERNAME}">@${RADAR_BOT_USERNAME}</a> · <a href="https://t.me/${RADAR_BOT_USERNAME}?start=sponsor">Book Ad (${TIERS.sponsor_24h.sol} SOL)</a>`;
+}
+
+function buildPayUrl({ amount, memo = '', label = 'Scavenger Radar', mode = 'checkout' }) {
+  const q = new URLSearchParams({
+    to: TREASURY_WALLET,
+    amount: String(amount),
+    label,
+    mode
+  });
+  if (memo) q.set('memo', memo);
+  return `${SITE_URL}/pay?${q.toString()}`;
+}
+
+function payButton(text, url, isGroup = false) {
+  // Telegram Mini App slide-up checkout in DMs; standard HTTPS checkout link in Groups
+  return isGroup ? { text, url } : { text, web_app: { url } };
+}
+
+function buildTabBar(mint, activeTab) {
+  const tab = (id, label) => ({
+    text: activeTab === id ? `● ${label}` : label,
+    callback_data: `cb:tab:${id}:${mint}`
+  });
+  return [
+    tab('ov', '📊 Overview'),
+    tab('sf', '🛡️ Safety'),
+    tab('bd', '🔬 Bundle'),
+    tab('tr', '⚡ Trade')
+  ];
 }
 
 /**
@@ -59,38 +97,37 @@ export function buildWelcomeCard(botUsername = RADAR_BOT_USERNAME, isPro = false
   const tierTag = isPro ? '⭐ PRO ACTIVE' : 'FREE TIER';
   const caption = [
     `📡 <b>SCAVENGER RADAR</b>  ·  <code>${tierTag}</code>`,
-    `<i>Real-Time Solana Intelligence · Zero Custody · No Private Keys</i>`,
+    `<i>Real-Time Solana Terminal · Zero Custody · No Private Keys</i>`,
     ``,
-    `<blockquote><b>⚡ What You Can Do Instantly</b>`,
-    `• <b>Paste any Token CA</b> → Instant Bundle, Insider &amp; Rug Scan`,
-    `• <b>Smart-Money Alerts</b> → Real-time whale buys &amp; 3-wallet confluence`,
-    `• <b>Free Group Buy-Bot</b> → Live buy cards for any Solana community`,
-    `• <b>Read-Only Rent Check</b> → Inspect trapped SOL with <code>/rent</code></blockquote>`,
+    `<blockquote><b>⚡ Interactive Terminal Capabilities</b>`,
+    `• <b>Paste any Token CA</b> → 4-Tab Forensic, Safety &amp; Bundle Card`,
+    `• <b>Smart-Money Radar</b> → Live whale swaps &amp; 3-wallet confluence`,
+    `• <b>Free Group Buy-Bot</b> → Live whale-bar alerts for communities`,
+    `• <b>Read-Only Rent Check</b> → Inspect trapped SOL via <code>/rent</code></blockquote>`,
     ``,
-    `<b>Terminal Commands</b>`,
-    `🔍 <code>/check &lt;CA&gt;</code> · 🔬 <code>/bundle &lt;CA&gt;</code> · 🎯 <code>/track &lt;wallet&gt;</code>`,
-    `🔔 <code>/buybot &lt;CA&gt;</code> · 🧹 <code>/rent &lt;wallet&gt;</code> · ⭐ <code>/upgrade</code>`,
+    `<b>Quick Pricing (5×–10× Lower Than Cielo &amp; RayBot)</b>`,
+    `⭐ Pro: <code>${TIERS.pro_dm.sol} SOL/mo</code> · 👑 Lifetime: <code>${TIERS.lifetime.sol} SOL</code> · 🔥 24h Ad: <code>${TIERS.sponsor_24h.sol} SOL</code>`,
     ``,
-    `<i>Paste a Solana token contract address below or tap a button to start.</i>`
+    `<i>Paste any Solana CA below or tap a button to explore.</i>`
   ].join('\n');
 
   const keyboard = {
     inline_keyboard: [
       [
-        { text: '🔍 Live Demo Scan ($BONK)', callback_data: `cb:demo:${DEMO_TOKEN_MINT}` },
-        { text: '🎯 Import Smart Wallets', callback_data: 'cb:starter' }
+        { text: '🔍 Live Demo ($BONK)', callback_data: `cb:demo:${DEMO_TOKEN_MINT}` },
+        { text: '🎯 Smart Wallets', callback_data: 'cb:starter' }
       ],
       [
-        { text: '⭐ Upgrade Pro (SOL)', callback_data: 'cb:menu:upgrade' },
-        { text: '🔥 Book Ad Slot', callback_data: 'cb:menu:sponsor' }
+        { text: `⭐ Buy Pro (${TIERS.pro_dm.sol} SOL)`, callback_data: 'cb:menu:upgrade' },
+        { text: `🔥 Book Ad (${TIERS.sponsor_24h.sol} SOL)`, callback_data: 'cb:menu:sponsor' }
       ],
       [
         { text: '💰 Refer & Earn 20%', callback_data: 'cb:menu:ref' },
         { text: '💚 Donate / Tip SOL', callback_data: 'cb:menu:donate' }
       ],
       [
-        { text: '➕ Add Bot to Group', url: `https://t.me/${botUsername}?startgroup=true` },
-        { text: '🧹 Reclaim Rent', url: `https://t.me/${SOLSCAVENGER_BOT_USERNAME}` }
+        { text: '➕ Add to Group', url: `https://t.me/${botUsername}?startgroup=true` },
+        { text: '🧹 Rent Bot', url: `https://t.me/${SOLSCAVENGER_BOT_USERNAME}` }
       ]
     ]
   };
@@ -99,9 +136,10 @@ export function buildWelcomeCard(botUsername = RADAR_BOT_USERNAME, isPro = false
 }
 
 /**
- * 2. Pro Token Forensic Scan Card (/check <CA>) — Rick / Phanes terminal style
+ * 2. Next-Level 4-Tab Interactive Token Terminal (/check <CA>)
+ * Tabs: 'ov' (Overview), 'sf' (Safety), 'bd' (Bundle), 'tr' (Trade)
  */
-export function buildTokenScanCard(scan, { sponsor = null, adFree = false, isGroup = false } = {}) {
+export function buildTokenScanCard(scan, { tab = 'ov', bundleAudit = null, sponsor = null, adFree = false, isGroup = false } = {}) {
   const dexUrl = `https://dexscreener.com/solana/${scan.pairAddress || scan.mint}`;
   const rugUrl = `https://rugcheck.xyz/tokens/${scan.mint}`;
   const bubbleUrl = `https://app.bubblemaps.io/sol/token/${scan.mint}`;
@@ -125,42 +163,76 @@ export function buildTokenScanCard(scan, { sponsor = null, adFree = false, isGro
     ? `🟡 ${scan.insiderNodes} linked wallets`
     : `🟢 ${scan.insiderNodes} clusters`;
 
+  const pBar = pressureBar(scan.buys24h, scan.sells24h);
+  const volMcRatio = scan.marketCap > 0 ? ((scan.vol24h / scan.marketCap) * 100).toFixed(0) : '0';
+
   const socialLinks = [
     `<a href="${dexUrl}">DexScreener</a>`,
     `<a href="${rugUrl}">RugCheck</a>`,
     `<a href="${bubbleUrl}">Bubblemaps</a>`,
     `<a href="${solscanUrl}">Solscan</a>`,
-    ...scan.socials.map((s) => `<a href="${escapeHtml(s.url)}">${escapeHtml(s.type)}</a>`)
+    ...(scan.socials || []).map((s) => `<a href="${escapeHtml(s.url)}">${escapeHtml(s.type)}</a>`)
   ].join(' · ');
 
   const lines = [
     `${scan.safety.badge} <b><a href="${dexUrl}">${escapeHtml(scan.name)} ($${escapeHtml(scan.symbol)})</a></b>  ·  ${dexBadge(scan.dexId)}`,
     `<code>${scan.mint}</code>`,
-    ``,
-    `<blockquote><b>📊 Market Overview</b>`,
-    `• <b>MCap:</b> <code>${fmtUsd(scan.marketCap)}</code>  |  <b>Price:</b> <code>${fmtPrice(scan.priceUsd)}</code>`,
-    `• <b>Liq:</b>  <code>${fmtUsd(scan.liquidityUsd)}</code>  |  <b>Age:</b> <code>${fmtAge(scan.pairCreatedAt)}</code>`,
-    `• <b>Vol 1h / 24h:</b> <code>${fmtUsd(scan.vol1h)}</code> / <code>${fmtUsd(scan.vol24h)}</code>`,
-    `• <b>5m:</b> <code>${ch5}</code>  <b>1h:</b> <code>${ch1}</code>  <b>24h:</b> <code>${ch24}</code>`,
-    `• <b>24h Txns:</b> <code>${scan.buys24h}B / ${scan.sells24h}S</code></blockquote>`,
-    ``,
-    `<blockquote expandable><b>🛡️ Forensic &amp; Bundle Audit</b>  (<code>${scan.safety.score}/100 ${scan.safety.grade}</code>)`,
-    `<code>${scoreMeter(scan.safety.score)}</code>`,
-    `• <b>Mint Auth:</b> ${mintLine}  |  <b>Freeze:</b> ${freezeLine}`,
-    `• <b>LP Status:</b> ${lpLine}  |  <b>Top 10:</b> ${top10Line}`,
-    `• <b>Insiders:</b>  ${insiderLine}`,
-    ...(scan.safety.flags.length > 0
-      ? [`• <b>Flags:</b> <i>${escapeHtml(scan.safety.flags.join(' · '))}</i>`]
-      : [`• <b>Flags:</b> <i>No major automated risk flags detected</i>`]),
-    `<i>Heuristic snapshot — tap Deep Bundle for same-slot sniper check.</i></blockquote>`,
-    ``,
-    `🔗 ${socialLinks}`
+    ``
   ];
 
-  // Warm non-spammy rent recovery hook ONLY when scanning rugged/dead tokens in DM
+  if (tab === 'sf') {
+    lines.push(
+      `<blockquote><b>🛡️ DEEP FORENSIC &amp; HOLDER AUDIT</b>`,
+      `<code>${scoreMeter(scan.safety.score)}</code>  <b>${scan.safety.score}/100 ${scan.safety.grade}</b>`,
+      `• <b>Mint Auth:</b>   ${mintLine}`,
+      `• <b>Freeze Auth:</b> ${freezeLine}`,
+      `• <b>LP Status:</b>   ${lpLine}`,
+      `• <b>Top 10 Hold:</b> ${top10Line}`,
+      `• <b>Insiders:</b>    ${insiderLine}`,
+      `• <b>Program:</b>     <code>${escapeHtml(scan.tokenProgram || 'SPL')}</code>`,
+      ...(scan.safety.flags.length > 0
+        ? [`• <b>Alerts:</b> <i>${escapeHtml(scan.safety.flags.join(' · '))}</i>`]
+        : [`• <b>Alerts:</b> <i>✅ Clean — zero automated danger flags</i>`]),
+      `</blockquote>`
+    );
+  } else if (tab === 'bd' && bundleAudit) {
+    lines.push(
+      `<blockquote><b>🔬 SLOT-LEVEL BUNDLE &amp; SNIPER AUDIT</b>`,
+      `• <b>Verdict:</b>       ${bundleAudit.badge} <code>${escapeHtml(bundleAudit.verdict)}</code>`,
+      `• <b>Sampled Txns:</b>  <code>${bundleAudit.analyzedTx}</code>`,
+      `• <b>Same-Slot Peak:</b> <code>${bundleAudit.sameSlotPeak} txns</code>`,
+      `• <b>Bundled Slots:</b>  <code>${bundleAudit.bundledSlots} slots (3+ buys)</code>`,
+      `• <b>Insider Graph:</b>  <code>${bundleAudit.insiderNodes} nodes / ${bundleAudit.insiderEdges} links</code>`,
+      `<i>Same-slot peaks of 5+ txns often signal Jito bundle launches.</i></blockquote>`
+    );
+  } else if (tab === 'tr') {
+    lines.push(
+      `<blockquote><b>⚡ ONE-TAP ZERO-CUSTODY EXECUTION</b>`,
+      `• <b>Price:</b> <code>${fmtPrice(scan.priceUsd)}</code>  |  <b>MCap:</b> <code>${fmtUsd(scan.marketCap)}</code>`,
+      `• <b>Safety:</b> ${scan.safety.badge} <code>${scan.safety.score}/100 ${scan.safety.grade}</code>  |  <b>Liq:</b> <code>${fmtUsd(scan.liquidityUsd)}</code>`,
+      `• Tap <b>Copy CA</b> below or trade via your preferred terminal with fee discounts/cashback:</blockquote>`
+    );
+  } else {
+    // Default 'ov' — High-impact Overview Terminal
+    lines.push(
+      `<blockquote><b>📊 LIVE MARKET TERMINAL</b>`,
+      `• <b>MCap:</b> <code>${fmtUsd(scan.marketCap)}</code>  |  <b>Price:</b> <code>${fmtPrice(scan.priceUsd)}</code>`,
+      `• <b>Liq:</b>  <code>${fmtUsd(scan.liquidityUsd)}</code>  |  <b>Age:</b>   <code>${fmtAge(scan.pairCreatedAt)}</code>`,
+      `• <b>Vol 1h/24h:</b> <code>${fmtUsd(scan.vol1h)}</code> / <code>${fmtUsd(scan.vol24h)}</code> (<code>${volMcRatio}%</code> MC)`,
+      `• <b>5m:</b> <code>${ch5}</code>  <b>1h:</b> <code>${ch1}</code>  <b>24h:</b> <code>${ch24}</code>`,
+      `• <b>24h Flow:</b> ${pBar.bar} <code>${pBar.buyPct}% B</code> (<code>${scan.buys24h}B/${scan.sells24h}S</code>)</blockquote>`,
+      ``,
+      `<blockquote><b>🛡️ SAFETY SNAPSHOT</b>  <code>${scoreMeter(scan.safety.score)}</code> <b>${scan.safety.score}/100</b>`,
+      `• <b>Mint:</b> ${mintLine} · <b>Freeze:</b> ${freezeLine} · <b>Top 10:</b> ${top10Line}`,
+      `• <b>LP:</b> ${lpLine} · <b>Insiders:</b> ${insiderLine}</blockquote>`
+    );
+  }
+
+  lines.push(``, `🔗 ${socialLinks}`);
+
   if (!isGroup && scan.isDeadOrRugged) {
     lines.push(``);
-    lines.push(`🧹 <i>Stuck in dead memes? Each empty token account locks ~0.002 SOL. Run <code>/rent &lt;your_wallet&gt;</code> read-only (no connect).</i>`);
+    lines.push(`🧹 <i>Caught in dead tokens? Check trapped SOL rent read-only with <code>/rent &lt;wallet&gt;</code>.</i>`);
   }
 
   if (!adFree) {
@@ -168,59 +240,40 @@ export function buildTokenScanCard(scan, { sponsor = null, adFree = false, isGro
     lines.push(buildSponsorLine(sponsor));
   }
 
-  const keyboard = {
-    inline_keyboard: [
-      ...buildAffiliateButtons(scan.mint),
-      [
-        { text: '🔬 Deep Bundle Check', callback_data: `cb:bnd:${scan.mint}` },
-        { text: '🔄 Refresh', callback_data: `cb:ref:${scan.mint}` }
-      ],
-      [
-        { text: '🔔 Add Group Buy-Bot', callback_data: `cb:bb:${scan.mint}` },
-        ...(isGroup
-          ? [{ text: '📡 Open Radar DM', url: `https://t.me/${RADAR_BOT_USERNAME}?start=ca_${scan.mint}` }]
-          : [{ text: '🧹 Check Trapped Rent', url: `https://t.me/${SOLSCAVENGER_BOT_USERNAME}` }])
-      ]
-    ]
-  };
-
-  return { text: lines.join('\n'), reply_markup: keyboard };
-}
-
-/**
- * 3. On-Demand Deep Bundle Audit Card
- */
-export function buildDeepBundleCard(audit, symbol = 'TOKEN') {
-  const lines = [
-    `${audit.badge} <b>DEEP BUNDLE &amp; SNIPER AUDIT — $${escapeHtml(symbol)}</b>`,
-    `<code>${audit.mint}</code>`,
-    ``,
-    `<blockquote><b>🔬 Slot-Level Forensics</b>`,
-    `• <b>Verdict:</b> <code>${escapeHtml(audit.verdict)}</code>`,
-    `• <b>Sampled Txns:</b> <code>${audit.analyzedTx}</code>`,
-    `• <b>Peak Txns in Same Slot:</b> <code>${audit.sameSlotPeak}</code>`,
-    `• <b>Multi-Buy Bundled Slots (3+):</b> <code>${audit.bundledSlots}</code>`,
-    `• <b>RugCheck Insider Graph:</b> <code>${audit.insiderNodes} nodes / ${audit.insiderEdges} links</code></blockquote>`,
-    ``,
-    `<i>Tip: Same-slot peaks of 5+ txns often indicate coordinated Jito bundle launches. Always verify before sizing in.</i>`
+  const affRows = buildAffiliateButtons(scan.mint);
+  const keyboardRows = [
+    buildTabBar(scan.mint, tab),
+    ...(tab === 'tr'
+      ? [
+          ...affRows,
+          [
+            { text: '📋 Copy CA', copy_text: { text: scan.mint } },
+            { text: '🔔 Add Buy-Bot', callback_data: `cb:bb:${scan.mint}` }
+          ]
+        ]
+      : [
+          affRows[0],
+          affRows[1],
+          [
+            { text: '📋 Copy CA', copy_text: { text: scan.mint } },
+            { text: '🔄 Refresh', callback_data: `cb:ref:${scan.mint}` },
+            { text: '🔔 Buy-Bot', callback_data: `cb:bb:${scan.mint}` }
+          ]
+        ])
   ];
 
-  return {
-    text: lines.join('\n'),
-    reply_markup: {
-      inline_keyboard: [
-        ...buildAffiliateButtons(audit.mint),
-        [
-          { text: '⬅️ Back to Token Scan', callback_data: `cb:ref:${audit.mint}` },
-          { text: '🫧 Open Bubblemaps', url: `https://app.bubblemaps.io/sol/token/${audit.mint}` }
-        ]
-      ]
-    }
-  };
+  if (!isGroup) {
+    keyboardRows.push([
+      { text: '🏠 Menu', callback_data: 'cb:home' },
+      { text: '🧹 Rent Check', url: `https://t.me/${SOLSCAVENGER_BOT_USERNAME}` }
+    ]);
+  }
+
+  return { text: lines.join('\n'), reply_markup: { inline_keyboard: keyboardRows } };
 }
 
 /**
- * 4. Live Group Buy-Bot Alert Card
+ * 3. Live Group Buy-Bot Alert Card
  */
 export function buildBuyAlertCard({ token, buyer, solSpent, usdSpent, tokenAmount, txSig, sponsor = null, adFree = false }) {
   const dexUrl = `https://dexscreener.com/solana/${token.pairAddress || token.mint}`;
@@ -247,8 +300,8 @@ export function buildBuyAlertCard({ token, buyer, solSpent, usdSpent, tokenAmoun
       inline_keyboard: [
         ...buildAffiliateButtons(token.mint),
         [
-          { text: '🔍 Scan Token', callback_data: `cb:ref:${token.mint}` },
-          { text: '📊 Chart', url: dexUrl }
+          { text: '📋 Copy CA', copy_text: { text: token.mint } },
+          { text: '🔍 Scan Token', callback_data: `cb:ref:${token.mint}` }
         ]
       ]
     }
@@ -256,7 +309,7 @@ export function buildBuyAlertCard({ token, buyer, solSpent, usdSpent, tokenAmoun
 }
 
 /**
- * 5. Smart-Money Single Wallet & Multi-Wallet Confluence Alert Cards
+ * 4. Smart-Money Single Wallet & Multi-Wallet Confluence Alert Cards
  */
 export function buildSmartWalletAlertCard({ wallet, label, side, token, solAmount, usdAmount, txSig, isConfluence = false, confluenceCount = 1, confluenceWallets = [] }) {
   const dexUrl = `https://dexscreener.com/solana/${token.pairAddress || token.mint}`;
@@ -295,8 +348,9 @@ export function buildSmartWalletAlertCard({ wallet, label, side, token, solAmoun
       inline_keyboard: [
         ...buildAffiliateButtons(token.mint),
         [
-          { text: '🔍 Full Forensic Scan', callback_data: `cb:ref:${token.mint}` },
-          { text: '🔬 Deep Bundle', callback_data: `cb:bnd:${token.mint}` }
+          { text: '📋 Copy CA', copy_text: { text: token.mint } },
+          { text: '🔍 Full Scan', callback_data: `cb:ref:${token.mint}` },
+          { text: '🔬 Bundle', callback_data: `cb:tab:bd:${token.mint}` }
         ]
       ]
     }
@@ -304,7 +358,7 @@ export function buildSmartWalletAlertCard({ wallet, label, side, token, solAmoun
 }
 
 /**
- * 6. Read-Only /rent Card (Warm Handoff to SolScavenger.com)
+ * 5. Read-Only /rent Card (Warm Handoff to SolScavenger.com)
  */
 export function buildRentBridgeCard(audit) {
   const solscanUrl = `https://solscan.io/account/${audit.address}`;
@@ -331,14 +385,14 @@ export function buildRentBridgeCard(audit) {
   }
   rows.push([
     { text: '🔎 Verify on Solscan', url: solscanUrl },
-    { text: '🛡️ Full Rent Bot', url: `https://t.me/${SOLSCAVENGER_BOT_USERNAME}` }
+    { text: '🏠 Main Menu', callback_data: 'cb:home' }
   ]);
 
   return { text: lines.join('\n'), reply_markup: { inline_keyboard: rows } };
 }
 
 /**
- * 7. Pro Upgrade / Pricing Menu Card
+ * 6. Pro Upgrade / Undercut Pricing Menu Card
  */
 export function buildUpgradeMenuCard(subInfo, solPriceUsd = 60) {
   const statusLine = subInfo?.isPro
@@ -350,19 +404,20 @@ export function buildUpgradeMenuCard(subInfo, solPriceUsd = 60) {
   const lines = [
     `⭐ <b>SCAVENGER RADAR — PRO &amp; GROUP PLANS</b>`,
     statusLine,
+    `<i>Up to 10× cheaper than Cielo (\$59/mo) &amp; RayBot (0.5–3 SOL/mo).</i>`,
     ``,
-    `<blockquote><b>⚡ Pro Trader — <code>${TIERS.pro_dm.sol} SOL/mo</code> (${usd(TIERS.pro_dm.sol)})</b>`,
+    `<blockquote><b>⚡ Pro Trader — <code>${TIERS.pro_dm.sol} SOL/mo</code> (~${usd(TIERS.pro_dm.sol)})</b>`,
     `• Track up to <b>${TIERS.pro_dm.maxWallets} smart wallets</b> in real time`,
     `• Instant <b>&lt;2s 3-Wallet Confluence Signals</b>`,
     `• Ad-free scans + unlimited Deep Bundle audits</blockquote>`,
     ``,
-    `<blockquote><b>👑 Founding Lifetime Pass — <code>${TIERS.lifetime.sol} SOL</code> (${usd(TIERS.lifetime.sol)})</b>`,
+    `<blockquote><b>👑 Founding Lifetime Pass — <code>${TIERS.lifetime.sol} SOL</code> (~${usd(TIERS.lifetime.sol)})</b>`,
     `• Strictly capped at <b>20 Founding seats</b> (100 wallets forever)</blockquote>`,
     ``,
-    `<blockquote><b>🔔 Group Pro Buy-Bot — <code>${TIERS.group_pro.sol} SOL/mo</code> (${usd(TIERS.group_pro.sol)})</b>`,
+    `<blockquote><b>🔔 Group Pro Buy-Bot — <code>${TIERS.group_pro.sol} SOL/mo</code> (~${usd(TIERS.group_pro.sol)})</b>`,
     `• Uncapped live group Buy-Bot + <b>zero sponsor footers</b></blockquote>`,
     ``,
-    `<i>100% non-custodial SOL checkout directly to our treasury wallet. Auto-activates in seconds.</i>`
+    `<i>100% direct SOL checkout — auto-activates in seconds.</i>`
   ];
 
   return {
@@ -370,11 +425,11 @@ export function buildUpgradeMenuCard(subInfo, solPriceUsd = 60) {
     reply_markup: {
       inline_keyboard: [
         [{ text: `⚡ Buy Pro Monthly (${TIERS.pro_dm.sol} SOL)`, callback_data: 'cb:pay:pro_dm' }],
-        [{ text: `👑 Founding Lifetime Pass (${TIERS.lifetime.sol} SOL)`, callback_data: 'cb:pay:lifetime' }],
+        [{ text: `👑 Founding Lifetime (${TIERS.lifetime.sol} SOL)`, callback_data: 'cb:pay:lifetime' }],
         [{ text: `🔔 Group Pro Buy-Bot (${TIERS.group_pro.sol} SOL)`, callback_data: 'cb:pay:group_pro' }],
         [
-          { text: '🔥 Book Sponsor Footer', callback_data: 'cb:menu:sponsor' },
-          { text: '💰 Earn 20% Referrals', callback_data: 'cb:menu:ref' }
+          { text: `🔥 Book Ad (${TIERS.sponsor_24h.sol} SOL)`, callback_data: 'cb:menu:sponsor' },
+          { text: '🏠 Main Menu', callback_data: 'cb:home' }
         ]
       ]
     }
@@ -382,38 +437,49 @@ export function buildUpgradeMenuCard(subInfo, solPriceUsd = 60) {
 }
 
 /**
- * 8. Automated On-Chain SOL Checkout Invoice Card
+ * 7. Automated On-Chain SOL Checkout Invoice Card (100% Telegram-Valid Mini-App + copy_text + Instant Check!)
  */
-export function buildCheckoutCard(intent, solPriceUsd = 60) {
+export function buildCheckoutCard(intent, solPriceUsd = 60, isGroup = false) {
   const exactSol = (intent.lamports / 1e9).toFixed(6);
   const approxUsd = fmtUsd((intent.lamports / 1e9) * solPriceUsd);
-  const solanaPayUrl = `solana:${TREASURY_WALLET}?amount=${exactSol}&memo=${encodeURIComponent(intent.memo)}&label=${encodeURIComponent('Scavenger Radar')}`;
+  const payUrl = buildPayUrl({
+    amount: exactSol,
+    memo: intent.memo,
+    label: intent.label,
+    mode: 'checkout'
+  });
 
   const lines = [
     `🧾 <b>AUTOMATED SOL CHECKOUT</b>`,
     `Plan: <b>${escapeHtml(intent.label)}</b>`,
     ``,
     `<blockquote><b>Step 1 — Send EXACT SOL Amount</b>`,
-    `• <b>Amount:</b> <code>${exactSol}</code> SOL (<code>~${approxUsd}</code>)`,
-    `• <b>To Wallet:</b>`,
+    `• <b>Exact Amount:</b> <code>${exactSol}</code> SOL (<code>~${approxUsd}</code>)`,
+    `• <b>Treasury Wallet:</b>`,
     `<code>${TREASURY_WALLET}</code>`,
-    `• <b>Optional Memo:</b> <code>${intent.memo}</code></blockquote>`,
+    `• <b>Memo (Optional):</b> <code>${intent.memo}</code></blockquote>`,
     ``,
-    `<blockquote><b>Step 2 — Instant Auto-Activation</b>`,
-    `• Our Helius listener detects your exact amount &amp; unlocks automatically within <b>5–15 seconds</b>.`,
-    `• Or send <code>/verify &lt;tx_signature&gt;</code> right after sending for instant manual confirmation.</blockquote>`,
+    `<blockquote><b>Step 2 — Instant Activation</b>`,
+    `• Auto-unlocks in <b>5–15s</b> via Helius, OR tap <b>"✅ I've Paid — Check Now"</b> right below!`,
+    `• You can also send <code>/verify &lt;tx_signature&gt;</code> anytime.</blockquote>`,
     ``,
-    `<i>Invoice expires in 30 minutes · 100% direct to public treasury (zero custody).</i>`
+    `<i>Invoice valid for 30 minutes · 100% non-custodial direct SOL transfer.</i>`
   ];
 
   return {
     text: lines.join('\n'),
     reply_markup: {
       inline_keyboard: [
-        [{ text: `⚡ Pay ${exactSol} SOL (Solana Pay)`, url: solanaPayUrl }],
+        [payButton(`⚡ Open QR / Pay ${exactSol} SOL`, payUrl, isGroup)],
         [
-          { text: '🔎 View Treasury on Solscan', url: `https://solscan.io/account/${TREASURY_WALLET}` },
-          { text: '⬅️ Back to Plans', callback_data: 'cb:menu:upgrade' }
+          { text: '📋 Copy Wallet', copy_text: { text: TREASURY_WALLET } },
+          { text: `📋 Copy ${exactSol}`, copy_text: { text: exactSol } }
+        ],
+        [{ text: "✅ I've Paid — Check Now", callback_data: `cb:chkpay:${intent.id}` }],
+        [
+          { text: '🔎 Solscan', url: `https://solscan.io/account/${TREASURY_WALLET}` },
+          { text: '⬅️ Plans', callback_data: 'cb:menu:upgrade' },
+          { text: '🏠 Menu', callback_data: 'cb:home' }
         ]
       ]
     }
@@ -421,21 +487,22 @@ export function buildCheckoutCard(intent, solPriceUsd = 60) {
 }
 
 /**
- * 9. B2B Clean-Token Sponsor Footer Booking Card
+ * 8. B2B Clean-Token Sponsor Footer Booking Card
  */
 export function buildSponsorMenuCard(activeSponsor, solPriceUsd = 60) {
   const usd = (s) => fmtUsd(s * solPriceUsd);
   const lines = [
     `🔥 <b>BOOK A CLEAN-TOKEN SPONSOR SLOT</b>`,
-    `<i>Reach active Solana traders directly inside /check scans &amp; free-tier group alerts.</i>`,
+    `<i>Reach active Solana traders inside /check scans &amp; group alerts — 50× cheaper than DexScreener (\$299).</i>`,
     ``,
-    `<blockquote><b>📊 Packages (Only 1 Exclusive Slot Live at a Time)</b>`,
-    `• <b>24h Founding Slot:</b> <code>${TIERS.sponsor_24h.sol} SOL</code> (${usd(TIERS.sponsor_24h.sol)})`,
-    `• <b>72h Featured Pack:</b> <code>${TIERS.sponsor_72h.sol} SOL</code> (${usd(TIERS.sponsor_72h.sol)})</blockquote>`,
+    `<blockquote><b>📊 Exclusive Footer Packages (1 Sponsor Active at a Time)</b>`,
+    `• <b>24h Founding Slot:</b> <code>${TIERS.sponsor_24h.sol} SOL</code> (~${usd(TIERS.sponsor_24h.sol)})`,
+    `• <b>72h Featured Pack:</b> <code>${TIERS.sponsor_72h.sol} SOL</code> (~${usd(TIERS.sponsor_72h.sol)})</blockquote>`,
     ``,
-    `<blockquote><b>🛡️ Strict Clean-Token Integrity Policy</b>`,
-    `• Only tokens passing automated Mint/Freeze &amp; low-bundle checks are accepted.`,
-    `• Format: <code>/sponsor &lt;TokenName&gt; | &lt;https://dexscreener.com/...&gt;</code></blockquote>`,
+    `<blockquote><b>🛡️ Clean-Token Policy</b>`,
+    `• Tokens must pass automated Mint/Freeze &amp; low-bundle checks.`,
+    `• Right after payment, set your live footer with:`,
+    `<code>/setad $TICKER - Clean Scan | https://dexscreener.com/...</code></blockquote>`,
     ``,
     activeSponsor
       ? `🟢 <b>Currently Live:</b> ${escapeHtml(activeSponsor.text)}`
@@ -448,16 +515,19 @@ export function buildSponsorMenuCard(activeSponsor, solPriceUsd = 60) {
       inline_keyboard: [
         [{ text: `🔥 Book 24h Slot (${TIERS.sponsor_24h.sol} SOL)`, callback_data: 'cb:pay:sponsor_24h' }],
         [{ text: `🚀 Book 72h Pack (${TIERS.sponsor_72h.sol} SOL)`, callback_data: 'cb:pay:sponsor_72h' }],
-        [{ text: '📢 Intel Proof Feed', url: INTEL_CHANNEL_URL }]
+        [
+          { text: '📢 Intel Proof Feed', url: INTEL_CHANNEL_URL },
+          { text: '🏠 Main Menu', callback_data: 'cb:home' }
+        ]
       ]
     }
   };
 }
 
 /**
- * 10. Donate / Tip Card (Direct Public Wallet Address)
+ * 9. Donate / Tip Card (100% Valid HTTPS Mini-App QR + Native copy_text!)
  */
-export function buildDonateCard() {
+export function buildDonateCard(isGroup = false) {
   const lines = [
     `💚 <b>SUPPORT SCAVENGER RADAR &amp; OPEN-SOURCE TOOLS</b>`,
     `<i>Keep our free read-only scanners, bundle checks &amp; RPC nodes fast for everyone.</i>`,
@@ -465,55 +535,67 @@ export function buildDonateCard() {
     `<blockquote><b>Direct Public SOL / USDC Treasury Address</b>`,
     `<code>${TREASURY_WALLET}</code>`,
     ``,
-    `• Tap the address above to copy, or use a 1-tap Solana Pay tip button below.`,
-    `• 100% non-custodial — public receiving address only.</blockquote>`,
+    `• Tap <b>Copy Treasury Address</b> or pick a quick Solana Pay QR preset below.`,
+    `• 100% non-custodial — public receiving wallet only.</blockquote>`,
     ``,
     `<i>Thank you for backing independent Solana builders!</i>`
   ];
+
+  const tipBtn = (amt) =>
+    payButton(
+      `💚 Tip ${amt} SOL`,
+      buildPayUrl({ amount: amt, label: `Tip ${amt} SOL`, mode: 'donate' }),
+      isGroup
+    );
 
   return {
     text: lines.join('\n'),
     reply_markup: {
       inline_keyboard: [
+        [{ text: '📋 Copy Treasury Address', copy_text: { text: TREASURY_WALLET } }],
+        [tipBtn('0.02'), tipBtn('0.05')],
+        [tipBtn('0.10'), tipBtn('0.25')],
         [
-          { text: '☕ Tip 0.1 SOL', url: `solana:${TREASURY_WALLET}?amount=0.1&label=Scavenger%20Radar%20Tip` },
-          { text: '⚡ Tip 0.25 SOL', url: `solana:${TREASURY_WALLET}?amount=0.25&label=Scavenger%20Radar%20Tip` }
-        ],
-        [
-          { text: '💎 Tip 0.5 SOL', url: `solana:${TREASURY_WALLET}?amount=0.5&label=Scavenger%20Radar%20Tip` },
-          { text: '🐳 Tip 1.0 SOL', url: `solana:${TREASURY_WALLET}?amount=1.0&label=Scavenger%20Radar%20Tip` }
-        ],
-        [{ text: '🔎 Verify Treasury on Solscan', url: `https://solscan.io/account/${TREASURY_WALLET}` }]
+          { text: '🔎 Verify on Solscan', url: `https://solscan.io/account/${TREASURY_WALLET}` },
+          { text: '🏠 Main Menu', callback_data: 'cb:home' }
+        ]
       ]
     }
   };
 }
 
 /**
- * 11. Partner / Caller 20% Instant SOL Referral Dashboard
+ * 10. Partner / Caller 20% Instant SOL Referral Dashboard
  */
 export function buildReferralCard(userId, stats = { count: 0, earnedSol: 0 }, botUsername = RADAR_BOT_USERNAME) {
   const refLink = `https://t.me/${botUsername}?start=ref_${userId}`;
+  const proKickback = (TIERS.pro_dm.sol * (LIMITS.REFERRAL_SPLIT_PCT / 100)).toFixed(3);
+  const lifeKickback = (TIERS.lifetime.sol * (LIMITS.REFERRAL_SPLIT_PCT / 100)).toFixed(3);
+
   const lines = [
     `💰 <b>PARTNER &amp; CALLER REFERRAL PROGRAM (${LIMITS.REFERRAL_SPLIT_PCT}%)</b>`,
-    `<i>Earn <b>${LIMITS.REFERRAL_SPLIT_PCT}% SOL</b> on every Pro sub, Group Pro, or Founding Pass referred by your link.</i>`,
+    `<i>Earn <b>${LIMITS.REFERRAL_SPLIT_PCT}% SOL</b> on every Pro sub, Group Pro, Sponsor Slot, or Lifetime Pass referred by your link.</i>`,
     ``,
     `<blockquote><b>Your Personal Referral Link</b>`,
     `<code>${refLink}</code>`,
     ``,
-    `• <b>Referred Users:</b> <code>${stats.count}</code>`,
+    `• <b>Referred Users:</b>  <code>${stats.count}</code>`,
     `• <b>Accrued Rewards:</b> <code>${Number(stats.earnedSol || 0).toFixed(4)} SOL</code>`,
-    `• <b>Payouts:</b> <code>0.10 SOL</code> per Pro sub · <code>0.30 SOL</code> per Lifetime pass</blockquote>`,
+    `• <b>Payouts:</b> <code>${proKickback} SOL</code>/Pro · <code>${lifeKickback} SOL</code>/Lifetime</blockquote>`,
     ``,
-    `<i>Tip: Drop this link in your Telegram alpha group or X bio. Set your payout address with <code>/setpayout &lt;SOL_wallet&gt;</code>.</i>`
+    `<i>Drop this in your alpha chat or X bio. Set payout wallet with <code>/setpayout &lt;SOL_wallet&gt;</code>.</i>`
   ];
 
   return {
     text: lines.join('\n'),
     reply_markup: {
       inline_keyboard: [
-        [{ text: '📤 Share Referral Link', url: `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${encodeURIComponent('Free real-time Solana bundle, rug & smart-money scanner on Telegram (zero wallet connect):')}` }],
-        [{ text: '⭐ View Pro Plans', callback_data: 'cb:menu:upgrade' }]
+        [{ text: '📋 Copy Referral Link', copy_text: { text: refLink } }],
+        [{ text: '📤 Share on Telegram', url: `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${encodeURIComponent('Free real-time Solana bundle, rug & smart-money scanner on Telegram (zero wallet connect):')}` }],
+        [
+          { text: '⭐ Pro Plans', callback_data: 'cb:menu:upgrade' },
+          { text: '🏠 Main Menu', callback_data: 'cb:home' }
+        ]
       ]
     }
   };

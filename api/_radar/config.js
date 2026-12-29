@@ -31,12 +31,12 @@ export const QUOTE_MINTS = new Set([
 
 export const DEMO_TOKEN_MINT = 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263'; // BONK (always live & clean demo)
 
-// Calibrated to ~$60/SOL (Dec 2026) — configurable via env without redeploys
+// Ultra-competitive undercut pricing (5x-10x cheaper than Cielo/RayBot/DexScreener!)
 export const TIERS = {
   pro_dm: {
     id: 'pro_dm',
     label: 'Pro Trader (30 Days)',
-    sol: Number(process.env.RADAR_PRICE_PRO_SOL || 0.5),
+    sol: Number(process.env.RADAR_PRICE_PRO_SOL || 0.10),
     durationDays: 30,
     maxWallets: 50,
     description: '50 custom smart wallets, real-time <2s confluence pings, ad-free scans & unlimited deep bundle checks.'
@@ -44,7 +44,7 @@ export const TIERS = {
   lifetime: {
     id: 'lifetime',
     label: 'Founding Lifetime Pro (20-Seat Cap)',
-    sol: Number(process.env.RADAR_PRICE_LIFETIME_SOL || 1.5),
+    sol: Number(process.env.RADAR_PRICE_LIFETIME_SOL || 0.45),
     durationDays: 3650,
     maxWallets: 100,
     description: 'Permanent Founding Pro access (100 wallets, real-time confluence, priority features). Strictly capped at 20 seats.'
@@ -52,7 +52,7 @@ export const TIERS = {
   group_pro: {
     id: 'group_pro',
     label: 'Group Pro Buy-Bot (30 Days)',
-    sol: Number(process.env.RADAR_PRICE_GROUP_SOL || 0.5),
+    sol: Number(process.env.RADAR_PRICE_GROUP_SOL || 0.15),
     durationDays: 30,
     maxWallets: 50,
     description: 'Uncapped live Buy-Bot, zero sponsor footers, custom buy thresholds & group confluence alerts.'
@@ -60,14 +60,14 @@ export const TIERS = {
   sponsor_24h: {
     id: 'sponsor_24h',
     label: '24h Clean-Token Sponsor Footer',
-    sol: Number(process.env.RADAR_PRICE_SPONSOR_24H_SOL || 0.35),
+    sol: Number(process.env.RADAR_PRICE_SPONSOR_24H_SOL || 0.10),
     durationHours: 24,
     description: '1 clean verified footer slot across /check scans & free-tier group alerts for 24 hours (clean tokens only).'
   },
   sponsor_72h: {
     id: 'sponsor_72h',
     label: '72h Clean-Token Sponsor Pack',
-    sol: Number(process.env.RADAR_PRICE_SPONSOR_72H_SOL || 1.0),
+    sol: Number(process.env.RADAR_PRICE_SPONSOR_72H_SOL || 0.25),
     durationHours: 72,
     description: '72-hour verified sponsor footer rotation across all /check cards & free alerts.'
   }

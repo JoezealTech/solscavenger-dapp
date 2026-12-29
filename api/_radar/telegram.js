@@ -87,6 +87,10 @@ export async function tgApi(token, method, payload, attempt = 0) {
     return tgApi(token, method, payload, attempt + 1);
   }
 
+  if (!data?.ok && !/message is not modified/i.test(String(data?.description || ''))) {
+    console.error(`[radar-tg] ${method} failed:`, data?.error_code, data?.description);
+  }
+
   return data;
 }
 

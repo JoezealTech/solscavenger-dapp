@@ -29,7 +29,7 @@
       "destination": "https://rpc.ankr.com/solana"
     },
     {
-      "source": "/((?!api/|actions\\.json|\\.well-known/|robots\\.txt|sitemap\\.xml|llms\\.txt|llms-full\\.txt|9f4c2a8e7b1d6035a2e9c4f81d7b3a60\\.txt|sol-incinerator-alternative|claimyoursol-alternative|bonkbot-rent-recovery|trojan-bot-rent-recovery|photon-rent-recovery|bullx-rent-recovery|solana-dust-sweeper|openbook-rent-recovery|revoke-solana-approvals|burn-solana-tokens|gasless-solana-rent-recovery).*)",
+      "source": "/((?!api/|pay|actions\\.json|\\.well-known/|robots\\.txt|sitemap\\.xml|llms\\.txt|llms-full\\.txt|9f4c2a8e7b1d6035a2e9c4f81d7b3a60\\.txt|sol-incinerator-alternative|claimyoursol-alternative|bonkbot-rent-recovery|trojan-bot-rent-recovery|photon-rent-recovery|bullx-rent-recovery|solana-dust-sweeper|openbook-rent-recovery|revoke-solana-approvals|burn-solana-tokens|gasless-solana-rent-recovery).*)",
       "destination": "/index.html"
     }
   ],
@@ -111,6 +111,19 @@
         {
           "key": "X-Permitted-Cross-Domain-Policies",
           "value": "none"
+        }
+      ]
+    },
+    {
+      "source": "/pay",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://api.qrserver.com; connect-src 'self' https:; frame-ancestors https://web.telegram.org https://*.telegram.org 'self'; object-src 'none'; base-uri 'self';"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "ALLOWALL"
         }
       ]
     }
