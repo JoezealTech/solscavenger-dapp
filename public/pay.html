@@ -8,78 +8,99 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: #0B0E0A;
+      background: #04070D;
       color: #FFFFFF;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       min-height: 100vh;
       display: flex;
       justify-content: center;
-      padding: 18px 14px 28px;
+      padding: 16px 14px 28px;
     }
     .wrap {
       width: 100%;
       max-width: 440px;
-      border: 2px solid #26341F;
-      background: #11170E;
+      border: 1.5px solid rgba(0, 240, 255, 0.25);
+      background: #09101A;
       padding: 20px 18px;
     }
     .top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 1px solid #24321D;
+      border-bottom: 1px solid rgba(0, 240, 255, 0.16);
       padding-bottom: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
     .badge {
-      background: #94E448;
-      color: #091007;
-      font-weight: 800;
+      background: linear-gradient(90deg, #14F195, #00F0FF);
+      color: #04090F;
+      font-weight: 900;
       font-size: 11px;
       letter-spacing: 0.08em;
-      padding: 4px 9px;
+      padding: 4px 10px;
       text-transform: uppercase;
     }
-    .sub-tag {
+    .timer {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-      color: #8CA183;
+      font-size: 12px;
+      color: #14F195;
+      font-weight: 700;
     }
+    .timer.warn { color: #FF6B84; }
     h1 {
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 800;
       line-height: 1.25;
       margin-bottom: 6px;
     }
     .desc {
       font-size: 13px;
-      color: #A4B59C;
-      margin-bottom: 16px;
+      color: #9EB7C9;
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+    .err-banner {
+      display: none;
+      background: #240D13;
+      border: 1px solid #FF4D6D;
+      color: #FFB3C1;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      margin-bottom: 14px;
       line-height: 1.45;
     }
     .qr-box {
       background: #FFFFFF;
-      padding: 14px;
-      width: 216px;
-      height: 216px;
-      margin: 0 auto 16px;
+      padding: 12px;
+      width: 212px;
+      height: 212px;
+      margin: 0 auto 14px;
       display: flex;
       align-items: center;
       justify-content: center;
-      border: 2px solid #94E448;
+      border: 2px solid #00F0FF;
+      text-align: center;
     }
     .qr-box img {
-      width: 188px;
-      height: 188px;
+      width: 186px;
+      height: 186px;
       display: block;
       image-rendering: pixelated;
     }
+    .qr-fallback {
+      display: none;
+      color: #09101A;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 10px;
+      line-height: 1.4;
+    }
     .info-card {
-      background: #0B0E0A;
-      border: 1px solid #26341F;
-      border-left: 3px solid #94E448;
-      padding: 12px 13px;
-      margin-bottom: 14px;
+      background: #050A12;
+      border: 1px solid rgba(0, 240, 255, 0.2);
+      border-left: 3px solid #14F195;
+      padding: 11px 13px;
+      margin-bottom: 12px;
     }
     .row {
       display: flex;
@@ -87,11 +108,11 @@
       align-items: center;
       gap: 10px;
       padding: 5px 0;
-      border-bottom: 1px solid #1B2416;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
       font-size: 13px;
     }
     .row:last-child { border-bottom: none; }
-    .lbl { color: #84997C; font-size: 12px; }
+    .lbl { color: #87A3B8; font-size: 12px; }
     .val {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-weight: 700;
@@ -99,14 +120,20 @@
       word-break: break-all;
       text-align: right;
     }
-    .val.green { color: #94E448; font-size: 15px; }
+    .val.green { color: #14F195; font-size: 15px; }
+    .why-note {
+      font-size: 11.5px;
+      color: #7EE7FF;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
     .addr-box {
-      background: #0B0E0A;
-      border: 1px solid #2B3A21;
+      background: #050A12;
+      border: 1px solid rgba(0, 240, 255, 0.22);
       padding: 10px 11px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 11.5px;
-      color: #DCE6D8;
+      color: #DCEEF8;
       word-break: break-all;
       margin-bottom: 12px;
     }
@@ -123,8 +150,8 @@
       margin-bottom: 9px;
     }
     .btn-primary {
-      background: #94E448;
-      color: #091007;
+      background: linear-gradient(90deg, #14F195, #00F0FF);
+      color: #04090F;
     }
     .btn-grid {
       display: grid;
@@ -133,50 +160,55 @@
       margin-bottom: 9px;
     }
     .btn-secondary {
-      background: #192316;
-      border: 1px solid #304427;
-      color: #EEF4EB;
+      background: #101B29;
+      border: 1px solid rgba(0, 240, 255, 0.28);
+      color: #E8F6FF;
       padding: 11px 10px;
       font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
     }
     .btn-secondary.copied {
-      border-color: #94E448;
-      color: #94E448;
+      border-color: #14F195;
+      color: #14F195;
     }
     .foot {
       margin-top: 10px;
       padding-top: 10px;
-      border-top: 1px solid #22301C;
+      border-top: 1px solid rgba(0, 240, 255, 0.14);
       font-size: 11.5px;
-      color: #84997C;
+      color: #87A3B8;
       line-height: 1.5;
       text-align: center;
     }
-    .foot a { color: #94E448; text-decoration: none; }
+    .foot a { color: #00F0FF; text-decoration: none; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="top">
       <span class="badge">Scavenger Radar</span>
-      <span class="sub-tag">ZERO CUSTODY &bull; SOLANA PAY</span>
+      <span class="timer" id="timer-val">SOLANA MAINNET</span>
     </div>
+
+    <div class="err-banner" id="err-banner"></div>
 
     <h1 id="plan-title">Non-Custodial SOL Checkout</h1>
     <p class="desc" id="plan-desc">
-      Send the exact SOL amount directly to our public treasury wallet. No wallet connect or seed phrase required.
+      Send directly from Phantom, Solflare, Backpack, or any exchange — zero wallet connect required.
     </p>
 
     <div class="qr-box">
       <img id="qr-img" alt="Solana Pay QR Code" />
+      <div class="qr-fallback" id="qr-fallback">
+        QR preview unavailable.<br />Use the Copy Wallet &amp; Copy Exact SOL buttons below.
+      </div>
     </div>
 
     <div class="info-card">
       <div class="row">
         <span class="lbl">Exact Amount</span>
-        <span class="val green" id="amt-val">0.10 SOL</span>
+        <span class="val green" id="amt-val">—</span>
       </div>
       <div class="row" id="memo-row">
         <span class="lbl">Memo Code</span>
@@ -188,22 +220,29 @@
       </div>
     </div>
 
+    <div class="why-note" id="why-note">
+      Send the <strong>exact 6 decimals</strong> shown above — the tiny extra digits let our bot auto-match your payment in seconds!
+    </div>
+
     <div class="addr-box" id="addr-val">Axes8aiMjmkdt8aLt1DwVVQHZfv4Wr3wukxqnteHggd9</div>
 
-    <a id="solana-pay-btn" class="btn btn-primary" href="#">Open Wallet App (Solana Pay)</a>
+    <a id="solana-pay-btn" class="btn btn-primary" href="#">Open Mobile Wallet (Solana Pay)</a>
 
     <div class="btn-grid">
       <button type="button" class="btn-secondary" id="copy-addr-btn">Copy Wallet</button>
       <button type="button" class="btn-secondary" id="copy-amt-btn">Copy Exact SOL</button>
     </div>
+    <button type="button" class="btn btn-secondary" id="copy-memo-btn" style="display:none; width:100%;">
+      Copy Memo Code
+    </button>
 
     <button type="button" class="btn btn-secondary" id="close-btn" style="display:none; width:100%;">
       Done — Return to Bot &amp; Tap "I've Paid"
     </button>
 
     <div class="foot">
-      100% direct to public treasury (<a id="solscan-link" target="_blank" rel="noopener">verify on Solscan</a>).<br />
-      After sending, tap <strong>"I've Paid — Check Now"</strong> in <strong>@ScavengerRadarBot</strong> for instant activation.
+      On desktop? Scan the QR with Phantom/Solflare on your phone, or copy the wallet &amp; exact SOL.<br />
+      100% direct to public treasury (<a id="solscan-link" target="_blank" rel="noopener">verify on Solscan</a>).
     </div>
   </div>
 
@@ -221,26 +260,69 @@
       } catch (e) {}
 
       const p = new URLSearchParams(window.location.search);
-      const to = (p.get('to') || 'Axes8aiMjmkdt8aLt1DwVVQHZfv4Wr3wukxqnteHggd9').trim();
-      const amount = (p.get('amount') || '0.10').trim();
+      const rawTo = (p.get('to') || '').trim();
+      const rawAmt = (p.get('amount') || '').trim();
       const memo = (p.get('memo') || '').trim();
       const label = (p.get('label') || 'Scavenger Radar').trim();
       const mode = (p.get('mode') || 'checkout').trim();
+      const expMs = Number(p.get('exp') || 0);
+
+      const to = rawTo || 'Axes8aiMjmkdt8aLt1DwVVQHZfv4Wr3wukxqnteHggd9';
+      const amount = rawAmt || '';
+
+      if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
+        const eb = document.getElementById('err-banner');
+        eb.style.display = 'block';
+        eb.textContent = 'Missing checkout invoice details. Please tap Buy Pro or Book Ad inside @ScavengerRadarBot to generate a fresh invoice.';
+        document.getElementById('solana-pay-btn').style.display = 'none';
+        document.getElementById('amt-val').textContent = 'Generate in Bot';
+        document.getElementById('qr-img').style.display = 'none';
+        document.getElementById('qr-fallback').style.display = 'block';
+        return;
+      }
 
       document.getElementById('plan-title').textContent =
         mode === 'donate' ? 'Support Scavenger Radar (' + amount + ' SOL)' : label;
       if (mode === 'donate') {
         document.getElementById('plan-desc').textContent =
           'Thank you for backing independent open-source Solana tools! Scan the QR or copy our public address below.';
+        document.getElementById('why-note').style.display = 'none';
       }
+
       document.getElementById('amt-val').textContent = amount + ' SOL';
       document.getElementById('addr-val').textContent = to;
       document.getElementById('solscan-link').href = 'https://solscan.io/account/' + encodeURIComponent(to);
 
       if (memo) {
         document.getElementById('memo-val').textContent = memo;
+        const memoBtn = document.getElementById('copy-memo-btn');
+        memoBtn.style.display = 'block';
+        bindCopy('copy-memo-btn', memo, 'Copy Memo (' + memo + ')');
+        memoBtn.textContent = 'Copy Memo (' + memo + ')';
       } else {
         document.getElementById('memo-row').style.display = 'none';
+      }
+
+      // Live 30-min invoice countdown
+      if (expMs > Date.now()) {
+        const tEl = document.getElementById('timer-val');
+        const tick = function () {
+          const leftSec = Math.max(0, Math.floor((expMs - Date.now()) / 1000));
+          if (leftSec <= 0) {
+            tEl.textContent = 'INVOICE EXPIRED';
+            tEl.classList.add('warn');
+            const eb = document.getElementById('err-banner');
+            eb.style.display = 'block';
+            eb.textContent = 'This 30-minute invoice has expired. Return to @ScavengerRadarBot and generate a fresh invoice before sending SOL.';
+            return;
+          }
+          const m = Math.floor(leftSec / 60);
+          const s = String(leftSec % 60).padStart(2, '0');
+          tEl.textContent = 'EXPIRES ' + m + ':' + s;
+          if (leftSec < 300) tEl.classList.add('warn');
+        };
+        tick();
+        setInterval(tick, 1000);
       }
 
       const solUri =
@@ -250,7 +332,13 @@
         '&label=' + encodeURIComponent(label);
 
       document.getElementById('solana-pay-btn').href = solUri;
-      document.getElementById('qr-img').src =
+
+      const qrImg = document.getElementById('qr-img');
+      qrImg.onerror = function () {
+        qrImg.style.display = 'none';
+        document.getElementById('qr-fallback').style.display = 'block';
+      };
+      qrImg.src =
         'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=4&data=' + encodeURIComponent(solUri);
 
       function bindCopy(btnId, text, defaultText) {

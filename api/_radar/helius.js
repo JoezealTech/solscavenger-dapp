@@ -7,7 +7,7 @@
  * - Debounced Helius webhook address sync (saves 100-credit PUT calls)
  */
 
-import { QUOTE_MINTS, LIMITS, BLOCKED_TRACK_WALLETS, getHeliusApiKey } from './config.js';
+import { QUOTE_MINTS, LIMITS, TIERS, BLOCKED_TRACK_WALLETS, getHeliusApiKey } from './config.js';
 import {
   redisCmd,
   redisPipeline,
@@ -337,7 +337,7 @@ export async function handleBuyBotStream(events, token) {
           await sendHtml(
             token,
             chatId,
-            `🔥 <b>HIGH VOLUME ALERT!</b>\nYour token passed the Free Buy-Bot daily limit (<code>${LIMITS.FREE_BUYBOT_DAILY_SWAP_CAP}</code> swaps/day).\n\nUpgrade to <b>Group Pro (0.50 SOL/mo)</b> with <code>/upgrade</code> for uncapped real-time alerts &amp; zero sponsor footers.`
+            `🔥 <b>HIGH VOLUME ALERT!</b>\nYour token passed the Free Buy-Bot daily limit (<code>${LIMITS.FREE_BUYBOT_DAILY_SWAP_CAP}</code> swaps/day).\n\nUpgrade to <b>Group Pro (${TIERS.group_pro.sol} SOL/mo)</b> with <code>/upgrade</code> inside this group for uncapped alerts &amp; zero sponsor footers.`
           ).catch(() => {});
         }
       }

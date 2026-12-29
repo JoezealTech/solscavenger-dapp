@@ -36,7 +36,6 @@ export async function getSubscription(targetId) {
 
 export async function getActiveSponsor() {
   const now = Date.now();
-  // Prune expired sponsor entries
   await redisCmd('ZREMRANGEBYSCORE', 'sponsor:queue', 0, now);
   const active = await redisCmd('ZRANGE', 'sponsor:queue', 0, 0);
   if (!Array.isArray(active) || active.length === 0) return null;
@@ -47,12 +46,26 @@ export async function getActiveSponsor() {
   }
 }
 
-export async function setActiveSponsor({ text, url, durationHours = 24, bookedBy = '' }) {
+export async function clearAllSponsors() {
+  await redisCmd('DEL', 'sponsor:queue');
+}
+
+export async function setActiveSponsor({ text, url, durationHours = 24, bookedBy = '', replaceExisting = false }) {
+  if (replaceExisting) {
+    await redisCmd('DEL', 'sponsor:queue');
+  }
   const now = Date.now();
-  const endTs = now + durationHours * 3600 * 1000;
-  const payload = JSON.stringify({ text, url, bookedBy, startedAt: now, endTs });
+  const current = replaceExisting ? null : await getActiveSponsor();
+  const startTs = current && current.endTs > now ? current.endTs : now;
+  const endTs = startTs + durationHours * 3600 * 1000;
+  const payload = JSON.stringify({ text, url, bookedBy, startedAt: startTs, endTs });
   await redisCmd('ZADD', 'sponsor:queue', endTs, payload);
-  return { text, url, endTs };
+  return { text, url, startTs, endTs, queued: startTs > now };
+}
+
+export async function getLifetimeSeatsRemaining() {
+  const sold = Number(await redisCmd('GET', 'lifetime:sold')) || 0;
+  return { sold, cap: 20, remaining: Math.max(0, 20 - sold) };
 }
 
 /**
@@ -155,6 +168,10 @@ export async function settlePayment(intent, txSig, token) {
     const existing = await getSubscription(intent.targetId);
     const baseMs = Math.max(Date.now(), existing.expiresAt || 0);
     const nextExpiry = baseMs + (tier.durationDays || 30) * 86400 * 1000;
+
+    if (intent.tierId === 'lifetime') {
+      await redisCmd('INCR', 'lifetime:sold');
+    }
 
     await redisCmd(
       'HSET',

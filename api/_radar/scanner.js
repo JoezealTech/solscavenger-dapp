@@ -346,13 +346,16 @@ export async function deepBundleAudit(mint) {
     ? (rugInsiders.links || rugInsiders.edges).length
     : 0;
 
-  let verdict = 'LOW BUNDLE RISK';
+  let verdict = 'LOW CLUSTER RISK';
   let badge = '🟢';
-  if (sameSlotPeak >= 6 || insiderNodes >= 10) {
-    verdict = 'HEAVY BUNDLE / INSIDER CLUSTER';
+  if (insiderNodes >= 10) {
+    verdict = 'HEAVY INSIDER CLUSTER DETECTED';
     badge = '🔴';
-  } else if (sameSlotPeak >= 3 || insiderNodes >= 4) {
-    verdict = 'MODERATE SNIPER / BUNDLE ACTIVITY';
+  } else if (insiderNodes >= 4 || sameSlotPeak >= 10) {
+    verdict = 'HIGH RECENT SLOT ACTIVITY';
+    badge = '🟡';
+  } else if (sameSlotPeak >= 4) {
+    verdict = 'ACTIVE MULTI-TX SLOTS';
     badge = '🟡';
   }
 
