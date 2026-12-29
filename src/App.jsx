@@ -6,7 +6,7 @@ import { CONFIG } from './config';
 import { sound } from './sound';
 import { createBubblegumBurnInstruction } from './utils/bubblegum';
 import { captureIncomingRef, getIncomingRef, getMyRefCode, getMyRefLink, buildRefMemoIx } from './utils/referral';
-import { initAdTracking, trackAdEvent } from './utils/analytics';
+import { initAdTracking, trackAdEvent, trackServerEvent } from './utils/analytics';
 
 import Header from './components/Header';
 import SubHeader from './components/SubHeader';
@@ -207,6 +207,7 @@ export default function App() {
     walletConnected,
     publicKey,
     walletProvider,
+    activeWalletId,
     connection,
     openModal,
     connectReadOnlyAddress,
@@ -239,6 +240,7 @@ export default function App() {
   const recentlyProcessedIds = useRef(new Set());
   const processedIdsExpiry = useRef(null);
   const scanSessionIdRef = useRef(0);
+  const memoTrackedRef = useRef(false);
 
   const handleOpenDocs = (section) => {
     sound.playTick();
@@ -291,14 +293,24 @@ export default function App() {
       .catch(() => {});
   }, []);
 
-  // Auto-audit wallet if passed in URL query param (?wallet=...)
+  // Auto-audit wallet if passed via clean /w/<WALLET> route or ?wallet=<WALLET> query param
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       const params = new URLSearchParams(window.location.search);
-      const urlWallet = params.get('wallet');
-      if (urlWallet && !walletConnected && connectReadOnlyAddress) {
-        connectReadOnlyAddress(urlWallet.trim());
+      const pathMatch = window.location.pathname.match(/^\/w\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/);
+      const targetWallet = (pathMatch ? pathMatch[1] : (params.get('wallet') || '')).trim();
+      if (targetWallet && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(targetWallet)) {
+        if (!memoTrackedRef.current) {
+          memoTrackedRef.current = true;
+          trackServerEvent('memo_preview', {
+            wallet: targetWallet,
+            source: pathMatch ? 'w_link' : (params.get('ref') || 'url_wallet')
+          });
+        }
+        if (!walletConnected && connectReadOnlyAddress) {
+          connectReadOnlyAddress(targetWallet);
+        }
       }
     } catch (e) {}
   }, [walletConnected, connectReadOnlyAddress]);
@@ -922,7 +934,7 @@ export default function App() {
   const handleClaim = async (targetsToClaim) => {
     if (!targetsToClaim || targetsToClaim.length === 0) return;
 
-    if (!walletConnected || !publicKey) {
+    if (!walletConnected || !publicKey || activeWalletId === 'watch-only') {
       sound.playTick();
       openModal();
       return;
@@ -1200,6 +1212,10 @@ export default function App() {
         solAmount: Number(solReclaimed),
         itemCount: targetsToClaim.length
       });
+      trackServerEvent('claim_success', {
+        solAmount: Number(solReclaimed),
+        itemCount: targetsToClaim.length
+      });
       setExecStatusText(isSingleTx ? `RECLAIMED +${solReclaimed} SOL — 1 TX!` : `RECLAIMED +${solReclaimed} SOL!`);
       setExecSubText('Vacant accounts and rent refunds claimed. SOL credited to your wallet.');
       setSuccessSol(solReclaimed);
@@ -1232,7 +1248,7 @@ export default function App() {
   const handleBurn = async (targetsToBurn, assetType = 'tokens', options = {}) => {
     if (!targetsToBurn || targetsToBurn.length === 0) return;
 
-    if (!walletConnected || !publicKey) {
+    if (!walletConnected || !publicKey || activeWalletId === 'watch-only') {
       sound.playTick();
       openModal();
       return;

@@ -29,8 +29,12 @@
       "destination": "https://rpc.ankr.com/solana"
     },
     {
+      "source": "/w/:wallet",
+      "destination": "/"
+    },
+    {
       "source": "/((?!api/|pay|build|actions\\.json|\\.well-known/|robots\\.txt|sitemap\\.xml|llms\\.txt|llms-full\\.txt|9f4c2a8e7b1d6035a2e9c4f81d7b3a60\\.txt|sol-incinerator-alternative|claimyoursol-alternative|bonkbot-rent-recovery|trojan-bot-rent-recovery|photon-rent-recovery|bullx-rent-recovery|solana-dust-sweeper|openbook-rent-recovery|revoke-solana-approvals|burn-solana-tokens|gasless-solana-rent-recovery).*)",
-      "destination": "/index.html"
+      "destination": "/"
     }
   ],
   "headers": [

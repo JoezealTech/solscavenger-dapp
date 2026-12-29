@@ -64,13 +64,6 @@ export default async function handler(req, res) {
   const pixelToken = (process.env.X_PIXEL_TOKEN || '').trim();
   const pixelId = (process.env.X_PIXEL_ID || process.env.VITE_X_PIXEL_ID || DEFAULT_PIXEL_ID).trim();
 
-  if (!pixelToken) {
-    return res.status(503).json({
-      ok: false,
-      error: 'X_PIXEL_TOKEN is not configured in server environment variables.'
-    });
-  }
-
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const rawEventId = typeof body.event_id === 'string' && body.event_id.trim()
     ? body.event_id.trim()
@@ -80,8 +73,34 @@ export default async function handler(req, res) {
     ? body.event_source_url.slice(0, 512)
     : 'https://solscavenger.com/';
 
-  // Log lightweight visit metric into unified Upstash Redis analytics for /build dashboard
-  await trackWebEvent({ event: 'visit', source: eventSourceUrl.replace(/^https?:\/\/[^/]+/i, '') || '/' });
+  const eventType = typeof body.event_type === 'string' ? body.event_type.trim() : 'site_visit';
+
+  // Log lightweight telemetry metrics into unified Upstash Redis analytics for /build dashboard
+  if (eventType === 'memo_preview') {
+    await trackWebEvent({
+      event: 'memo_preview',
+      source: String(body.wallet || body.source || eventSourceUrl).slice(0, 44)
+    });
+    return res.status(200).json({ ok: true, tracked: 'memo_preview' });
+  }
+
+  if (eventType === 'claim_success') {
+    await trackWebEvent({
+      event: 'claim_success',
+      source: `+${Number(body.solAmount || 0).toFixed(4)} SOL (${Number(body.itemCount || 0)} accs)`
+    });
+    if (!pixelToken) {
+      return res.status(200).json({ ok: true, tracked: 'claim_success' });
+    }
+  } else {
+    await trackWebEvent({ event: 'visit', source: eventSourceUrl.replace(/^https?:\/\/[^/]+/i, '') || '/' });
+    if (!pixelToken) {
+      return res.status(503).json({
+        ok: false,
+        error: 'X_PIXEL_TOKEN is not configured in server environment variables.'
+      });
+    }
+  }
 
   const conversionId = typeof body.conversion_id === 'string' && body.conversion_id.trim()
     ? body.conversion_id.trim().slice(0, 128)

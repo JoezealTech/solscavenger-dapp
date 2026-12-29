@@ -308,6 +308,8 @@
           <span class="pill" id="rent-groups-pill">0 Groups</span>
         </div>
         <div class="stat-row"><span class="k">Web Visits Tracked (Today / Total)</span><span class="v cyan" id="s-web">0 / 0</span></div>
+        <div class="stat-row"><span class="k">Memo Link Previews (Today / Total)</span><span class="v cyan" id="s-memo-previews">0 / 0</span></div>
+        <div class="stat-row"><span class="k">Web Rent Claims (Today / Total)</span><span class="v green" id="s-web-claims">0 / 0</span></div>
         <div class="stat-row"><span class="k">Rent Bot Users / Active Today</span><span class="v" id="s-users">0 / 0</span></div>
         <div class="stat-row"><span class="k">Wallet Rent Audits (Today / Total)</span><span class="v green" id="s-audits">0 / 0</span></div>
         <div class="stat-row"><span class="k">Approval Revoke Scans (Total)</span><span class="v" id="s-approvals">0</span></div>
@@ -439,6 +441,8 @@
           // App 2: SolScavenger
           document.getElementById('rent-groups-pill').textContent = d.solscavenger.rentBotGroups + ' Groups';
           document.getElementById('s-web').textContent = d.solscavenger.webVisitsToday + ' / ' + d.solscavenger.webVisitsTotal;
+          document.getElementById('s-memo-previews').textContent = (d.solscavenger.memoPreviewsToday || 0) + ' / ' + (d.solscavenger.memoPreviewsTotal || 0);
+          document.getElementById('s-web-claims').textContent = (d.solscavenger.webClaimsToday || 0) + ' / ' + (d.solscavenger.webClaimsTotal || 0);
           document.getElementById('s-users').textContent = d.solscavenger.rentBotUsers + ' / ' + d.solscavenger.rentBotActiveToday;
           document.getElementById('s-audits').textContent = d.solscavenger.walletAuditsToday + ' / ' + d.solscavenger.walletAuditsTotal;
           document.getElementById('s-approvals').textContent = String(d.solscavenger.approvalScansTotal);

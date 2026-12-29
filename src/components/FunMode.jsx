@@ -20,7 +20,9 @@ export default function FunMode({
   onRunAudit,
   onConnectWallet,
 }) {
-  const { walletConnected, openModal } = useWallet();
+  const { walletConnected, activeWalletId, publicKey, openModal } = useWallet();
+  const isWatchOnly = walletConnected && activeWalletId === 'watch-only';
+  const previewAddr = publicKey?.toBase58 ? publicKey.toBase58() : '';
   const [activeTab, setActiveTab] = useState('claim');
   const [showAccountsList, setShowAccountsList] = useState(false);
   const [showAuditBar, setShowAuditBar] = useState(true);
@@ -42,7 +44,7 @@ export default function FunMode({
 
   const handleAction = () => {
     sound.playTick();
-    if (!walletConnected) {
+    if (!walletConnected || isWatchOnly) {
       if (onConnectWallet) onConnectWallet();
       else openModal();
     } else if (accounts.length > 0) {
@@ -275,6 +277,55 @@ export default function FunMode({
       >
         {activeTab === 'claim' && (
           <div style={{ width: '100%', maxWidth: '420px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            {/* Read-Only Preview Verification Banner */}
+            {isWatchOnly && previewAddr && (
+              <div
+                style={{
+                  width: '100%',
+                  marginBottom: '1.1rem',
+                  background: 'rgba(148, 228, 72, 0.08)',
+                  border: '1px solid rgba(148, 228, 72, 0.35)',
+                  borderRadius: '8px',
+                  padding: '0.65rem 0.85rem',
+                  fontFamily: 'var(--font-ui)',
+                  textAlign: 'center'
+                }}
+              >
+                <div style={{ color: '#94E448', fontSize: '10.5px', fontWeight: 700, letterSpacing: '0.06em', marginBottom: '4px' }}>
+                  READ-ONLY ON-CHAIN PREVIEW · NO WALLET CONNECTED
+                </div>
+                <div style={{ fontSize: '11.5px', color: 'rgba(255, 255, 255, 0.78)', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px' }}>
+                  <span style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', color: '#FFFFFF' }}>
+                    {previewAddr.slice(0, 6)}...{previewAddr.slice(-4)}
+                  </span>
+                  <a
+                    href={`https://solscan.io/account/${previewAddr}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: '#94E448', textDecoration: 'underline' }}
+                  >
+                    Verify on Solscan
+                  </a>
+                  <a
+                    href={`https://t.me/SolScavengersbot?start=${previewAddr}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: '#94E448', textDecoration: 'underline' }}
+                  >
+                    Check in Telegram
+                  </a>
+                  <a
+                    href="https://github.com/JoezealTech/solscavenger-dapp"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: 'rgba(255, 255, 255, 0.78)', textDecoration: 'underline' }}
+                  >
+                    Open-Source GitHub
+                  </a>
+                </div>
+              </div>
+            )}
+
             {/* Overline Label */}
             <div
               className="font-header"
@@ -412,6 +463,10 @@ export default function FunMode({
                 ? 'Connect Wallet'
                 : isScanning
                 ? 'Scanning...'
+                : isWatchOnly && accounts.length > 0
+                ? `Connect Wallet to Claim ${userNetSol.toFixed(4)} SOL`
+                : isWatchOnly
+                ? 'Connect Wallet'
                 : accounts.length > 0
                 ? `Claim ${userNetSol.toFixed(4)} SOL`
                 : 'Re-Scan Wallet'}

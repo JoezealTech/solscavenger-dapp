@@ -5,7 +5,8 @@ import { sound } from '../sound';
 import { copyToClipboard } from '../utils/referral';
 
 export default function Header({ currentNav, onNavChange, onOpenShareCard, myRefLink, myRefCode }) {
-  const { walletConnected, publicKey, openModal, disconnectWallet, openAppKit } = useWallet();
+  const { walletConnected, activeWalletId, publicKey, openModal, disconnectWallet, openAppKit } = useWallet();
+  const isWatchOnly = walletConnected && activeWalletId === 'watch-only';
   const { currentLang, setLanguage, t, supportedLanguages } = useLanguage();
   const [showDropdown, setShowDropdown] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
@@ -206,13 +207,27 @@ export default function Header({ currentNav, onNavChange, onOpenShareCard, myRef
                 onClick={() => { sound.playTick(); setShowDropdown(!showDropdown); setShowLangMenu(false); }}
                 title={publicKey?.toBase58()}
               >
-                <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: 'var(--text-fun)', display: 'inline-block' }}></span>
-                <span>{formatShortAddress(publicKey)}</span>
+                <span style={{ width: '5px', height: '5px', borderRadius: '50%', background: isWatchOnly ? '#00F0FF' : 'var(--text-fun)', display: 'inline-block' }}></span>
+                <span>{isWatchOnly ? `PREVIEW · ${formatShortAddress(publicKey)}` : formatShortAddress(publicKey)}</span>
               </button>
 
               {showDropdown && (
                 <div className="wallet-popover" style={{ zIndex: 10001 }}>
                   <div className="wallet-popover-addr">{publicKey?.toBase58()}</div>
+
+                  {isWatchOnly && (
+                    <button
+                      className="si-btn-box font-header"
+                      style={{ width: '100%', marginBottom: '6px', fontSize: '9px', padding: '7px', background: '#94E448', color: '#0a1508', border: 'none', fontWeight: 700 }}
+                      onClick={() => {
+                        sound.playTick();
+                        setShowDropdown(false);
+                        openModal();
+                      }}
+                    >
+                      CONNECT WALLET TO SIGN
+                    </button>
+                  )}
 
                   {/* Referral Link Section */}
                   {myRefLink && (

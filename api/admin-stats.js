@@ -150,7 +150,12 @@ export default async function handler(req, res) {
       ['SCARD', 'wh:buybot:free'],
       ['GET', `helius:day:${day}`],
       ['ZREVRANGE', `m:radar:top_tokens:${day}`, 0, 4, 'WITHSCORES'],
-      ['LRANGE', 'm:activity:feed', 0, 24]
+      ['LRANGE', 'm:activity:feed', 0, 24],
+      // 23..26 Memo Preview & Web Claim funnel metrics
+      ['GET', 'm:web:ev:memo_preview'],
+      ['GET', `m:web:ev:memo_preview:${day}`],
+      ['GET', 'm:web:ev:claim_success'],
+      ['GET', `m:web:ev:claim_success:${day}`]
     ]),
     fetchTreasurySnapshot(),
     getActiveSponsor(),
@@ -197,6 +202,10 @@ export default async function handler(req, res) {
       rentBot: `@${SOLSCAVENGER_BOT_USERNAME}`,
       webVisitsTotal: Number(pipe[16] || 0),
       webVisitsToday: Number(pipe[17] || 0),
+      memoPreviewsTotal: Number(pipe[23] || 0),
+      memoPreviewsToday: Number(pipe[24] || 0),
+      webClaimsTotal: Number(pipe[25] || 0),
+      webClaimsToday: Number(pipe[26] || 0),
       rentBotUsers: Number(pipe[10] || 0),
       rentBotActiveToday: Number(pipe[11] || 0),
       rentBotGroups: Object.keys(rentGroups).length,

@@ -208,7 +208,7 @@ function buildSafetyMessage() {
 
 export function formatAuditReport(audit, mode = 'full') {
   const solscanUrl = `https://solscan.io/account/${audit.address}`;
-  const claimUrl = `${SITE_URL}/?wallet=${encodeURIComponent(audit.address)}&utm_source=telegram&utm_medium=bot&utm_campaign=audit`;
+  const claimUrl = `${SITE_URL}/w/${encodeURIComponent(audit.address)}?utm_source=telegram&utm_medium=bot&utm_campaign=audit`;
   const revokeUrl = `${SITE_URL}/?nav=tools&tool=revoke&utm_source=telegram&utm_medium=bot&utm_campaign=approvals`;
   const refUrl = `${SITE_URL}/?nav=rewards&utm_source=telegram&utm_medium=bot&utm_campaign=share`;
 
@@ -297,6 +297,11 @@ export function formatAuditReport(audit, mode = 'full') {
   rows.push([
     { text: '🔎 View on Solscan', url: solscanUrl },
     { text: '💰 Earn 20% Referrals', url: refUrl }
+  ]);
+
+  rows.push([
+    { text: '📡 Scavenger Radar (CA & Whale Bot)', url: `https://t.me/${process.env.TELEGRAM_RADAR_USERNAME || 'ScavengerRadarBot'}` },
+    { text: '📖 Open-Source Code', url: 'https://github.com/JoezealTech/solscavenger-dapp' }
   ]);
 
   return {
@@ -475,6 +480,34 @@ export default async function handler(req, res) {
 
   try {
     if (lower.startsWith('/start') || lower.startsWith('/help')) {
+      if (lower.startsWith('/start')) {
+        const startPayload = rawText
+          .replace(/^\/start(@\w+)?\s*/i, '')
+          .trim()
+          .replace(/^(memo_|scan_|w_)/i, '');
+        if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(startPayload)) {
+          await tgApi(botToken, 'sendChatAction', { chat_id: chatId, action: 'typing' });
+          const audit = await auditSolanaWallet(startPayload);
+          await trackRentBotEvent({
+            userId: msg?.from?.id || chatId,
+            chatId,
+            isGroup: !isPrivate,
+            chatTitle: msg?.chat?.title || '',
+            event: 'memo_tg_scan',
+            meta: `${audit.emptyCount} empty`
+          });
+          const report = formatAuditReport(audit, 'full');
+          await tgApi(botToken, 'sendMessage', {
+            chat_id: chatId,
+            reply_to_message_id: isPrivate ? undefined : replyTo,
+            text: report.text,
+            parse_mode: 'HTML',
+            disable_web_page_preview: true,
+            reply_markup: report.reply_markup
+          });
+          return res.status(200).json({ ok: true, action: 'start_autoscan', address: startPayload });
+        }
+      }
       await trackRentBotEvent({ userId: msg?.from?.id || chatId, chatId, isGroup: !isPrivate, chatTitle: msg?.chat?.title || '', event: 'start' });
       await sendWelcomeCard(botToken, chatId, replyTo, isPrivate, botUsername);
       return res.status(200).json({ ok: true, action: 'welcome' });

@@ -41,6 +41,10 @@ function sendServerCapiEvent(eventType, extra = {}) {
   }
 }
 
+export function trackServerEvent(eventType, extra = {}) {
+  sendServerCapiEvent(eventType, extra);
+}
+
 export function captureAttribution() {
   if (typeof window === 'undefined') return {};
   try {
