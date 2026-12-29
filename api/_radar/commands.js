@@ -37,6 +37,10 @@ import {
   buildWelcomeCard,
   buildTokenScanCard,
   buildSmartWalletsMenuCard,
+  buildConfluenceInfoCard,
+  buildBuyBotInfoCard,
+  buildRentMenuCard,
+  buildGuideCard,
   buildRentBridgeCard,
   buildUpgradeMenuCard,
   buildCheckoutCard,
@@ -238,8 +242,15 @@ export async function handleCallbackQuery(token, cbQuery) {
   if (data === 'cb:home') {
     await answerCb(token, cbQuery.id);
     const sub = await getSubscription(userId);
-    const welcome = buildWelcomeCard(RADAR_BOT_USERNAME, sub.isPro);
+    const welcome = buildWelcomeCard(RADAR_BOT_USERNAME, sub);
     return sendPhotoHtml(token, chatId, RADAR_BANNER_URL, welcome.caption, welcome.reply_markup);
+  }
+
+  if (data.startsWith('cb:demo_bnd:')) {
+    const mint = data.split(':')[2];
+    await answerCb(token, cbQuery.id, 'Running live slot-level bundle audit on $BONK...');
+    const bundleAudit = await deepBundleAudit(mint);
+    return runTokenScanAndSend({ token, chatId, mint, isGroup, tab: 'bd', bundleAudit });
   }
 
   // 4-Tab in-place token terminal switcher: cb:tab:<ov|sf|bd|tr>:<mint>
@@ -358,6 +369,58 @@ export async function handleCallbackQuery(token, cbQuery) {
     if (section === 'wallets') {
       return sendWalletsControlPanel({ token, chatId, userId });
     }
+    if (section === 'conf') {
+      const sub = await getSubscription(userId);
+      const card = buildConfluenceInfoCard(sub);
+      return sendHtml(token, chatId, card.text, card.reply_markup);
+    }
+    if (section === 'buybot') {
+      const card = buildBuyBotInfoCard(RADAR_BOT_USERNAME);
+      return sendHtml(token, chatId, card.text, card.reply_markup);
+    }
+    if (section === 'rent') {
+      const card = buildRentMenuCard();
+      return sendHtml(token, chatId, card.text, card.reply_markup);
+    }
+    if (section === 'guide') {
+      const card = buildGuideCard();
+      return sendHtml(token, chatId, card.text, card.reply_markup);
+    }
+    if (section === 'status') {
+      const day = todayKeyUtc();
+      const [dayEvents, smartCount, freeBbCount, sub, pausedFlag, wallets] = await Promise.all([
+        redisCmd('GET', `helius:day:${day}`),
+        redisCmd('SCARD', 'wh:smart'),
+        redisCmd('SCARD', 'wh:buybot:free'),
+        getSubscription(userId),
+        redisCmd('GET', `alerts:paused:${chatId}`),
+        getHash(`cfg:w:${chatId}`)
+      ]);
+      const msg = [
+        `📊 <b>𝗦𝗖𝗔𝗩𝗘𝗡𝗚𝗘𝗥 𝗥𝗔𝗗𝗔𝗥 — 𝗠𝗬 𝗦𝗧𝗔𝗧𝗨𝗦</b>`,
+        `━━━━━━━━━━━━━━━━━━━━━━`,
+        `<blockquote>⚡ <b>𝗔𝗖𝗖𝗢𝗨𝗡𝗧 &amp; 𝗧𝗜𝗘𝗥</b>`,
+        `▸ <b>𝗣𝗹𝗮𝗻:</b> <code>${sub.tier.toUpperCase()}</code> (Expires: <code>${sub.expiresLabel}</code>)`,
+        `▸ <b>𝗦𝗺𝗮𝗿𝘁 𝗪𝗮𝗹𝗹𝗲𝘁𝘀:</b> <code>${Object.keys(wallets).length}/${sub.maxWallets}</code>`,
+        `▸ <b>𝗔𝗹𝗲𝗿𝘁𝘀:</b> ${pausedFlag === '1' ? '🔕 <code>PAUSED</code>' : '🔔 <code>ACTIVE</code>'}`,
+        `▸ <b>𝟯-𝗪𝗮𝗹𝗹𝗲𝘁 𝗖𝗼𝗻𝗳𝗹𝘂𝗲𝗻𝗰𝗲:</b> ${sub.isPro ? '🟢 <code>UNLOCKED</code>' : '🔒 <code>PRO ONLY</code>'}`,
+        `▸ <b>𝗔𝗱-𝗙𝗿𝗲𝗲 𝗦𝗰𝗮𝗻𝘀:</b> ${sub.adFree ? '✅ <code>YES</code>' : '🆓 <code>NO</code>'}</blockquote>`,
+        ``,
+        `<blockquote>📡 <b>𝗡𝗘𝗧𝗪𝗢𝗥𝗞 𝗛𝗘𝗔𝗟𝗧𝗛</b>`,
+        `▸ <b>𝗥𝗲𝗱𝗶𝘀:</b> ${isRedisConfigured() ? '🟢 Upstash Connected' : '🟡 Preview Mode'}`,
+        `▸ <b>𝗚𝗹𝗼𝗯𝗮𝗹 𝗪𝗮𝗹𝗹𝗲𝘁𝘀 / 𝗕𝘂𝘆-𝗕𝗼𝘁𝘀:</b> <code>${Number(smartCount || 0)}</code> / <code>${Number(freeBbCount || 0)}</code>`,
+        `▸ <b>𝗗𝗮𝗶𝗹𝘆 𝗘𝘃𝗲𝗻𝘁𝘀:</b> <code>${Number(dayEvents || 0)}/${LIMITS.HELIUS_DAILY_EVENT_CAP}</code></blockquote>`
+      ].join('\n');
+      return sendHtml(token, chatId, msg, {
+        inline_keyboard: [
+          [
+            { text: '🎯 𝗦𝗺𝗮𝗿𝘁 𝗪𝗮𝗹𝗹𝗲𝘁𝘀', callback_data: 'cb:menu:wallets' },
+            { text: '⭐ 𝗨𝗽𝗴𝗿𝗮𝗱𝗲 𝗣𝗿𝗼', callback_data: 'cb:menu:upgrade' }
+          ],
+          [{ text: '🏠 𝗠𝗮𝗶𝗻 𝗠𝗲𝗻𝘂', callback_data: 'cb:home' }]
+        ]
+      });
+    }
     if (section === 'upgrade') {
       const [sub, solPrice] = await Promise.all([getSubscription(userId), fetchSolPriceUsd()]);
       const card = buildUpgradeMenuCard(sub, solPrice);
@@ -439,14 +502,13 @@ export async function handleMessage(token, message) {
     }
 
     const sub = await getSubscription(userId);
-    const welcome = buildWelcomeCard(RADAR_BOT_USERNAME, sub.isPro);
+    const welcome = buildWelcomeCard(RADAR_BOT_USERNAME, sub);
     return sendPhotoHtml(token, chatId, RADAR_BANNER_URL, welcome.caption, welcome.reply_markup);
   }
 
   if (cmdRaw === '/help') {
-    const sub = await getSubscription(userId);
-    const welcome = buildWelcomeCard(RADAR_BOT_USERNAME, sub.isPro);
-    return sendHtml(token, chatId, welcome.caption, welcome.reply_markup);
+    const card = buildGuideCard();
+    return sendHtml(token, chatId, card.text, card.reply_markup);
   }
 
   // /check <CA> or /ca <CA> or /scan <CA>

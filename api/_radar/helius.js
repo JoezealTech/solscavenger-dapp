@@ -275,6 +275,9 @@ export async function handleSmartStream(events, token) {
           for (const chatId of Array.isArray(confSubs) ? confSubs : []) {
             const paused = await redisCmd('GET', `alerts:paused:${chatId}`);
             if (paused === '1') continue;
+            // Strict Pro gating: real-time 3-wallet confluence is PRO / LIFETIME / GROUP PRO only!
+            const sub = await cachedRead(`sub:${chatId}`, 60000, () => getSubscription(chatId));
+            if (!sub?.isPro) continue;
             await sendHtml(token, chatId, confCard.text, confCard.reply_markup).catch(() => {});
           }
           // Optional public Intel channel teaser broadcast
