@@ -169,6 +169,9 @@ function buildWelcomeMessage(botUsername) {
       [
         { text: '💰 Earn 20% Referrals', url: `${SITE_URL}/?nav=rewards&utm_source=telegram&utm_medium=bot` },
         { text: '➕ Add to Group', url: `https://t.me/${botUsername}?startgroup=true` }
+      ],
+      [
+        { text: '📡 Scavenger Radar (CA & Whale Bot)', url: `https://t.me/${process.env.TELEGRAM_RADAR_USERNAME || 'ScavengerRadarBot'}` }
       ]
     ]
   };
