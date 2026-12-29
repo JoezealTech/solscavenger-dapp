@@ -10,6 +10,8 @@
  * - Detects 0-SOL wallets eligible for atomic Gasless Fee Sponsorship
  */
 
+import { trackRentBotEvent } from './_radar/analytics.js';
+
 const TOKEN_PROGRAM_ID = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
 const TOKEN_2022_PROGRAM_ID = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 const BASE58_ADDR_RE = /\b([1-9A-HJ-NP-Za-km-z]{32,44})\b/;
@@ -473,6 +475,7 @@ export default async function handler(req, res) {
 
   try {
     if (lower.startsWith('/start') || lower.startsWith('/help')) {
+      await trackRentBotEvent({ userId: msg?.from?.id || chatId, chatId, isGroup: !isPrivate, chatTitle: msg?.chat?.title || '', event: 'start' });
       await sendWelcomeCard(botToken, chatId, replyTo, isPrivate, botUsername);
       return res.status(200).json({ ok: true, action: 'welcome' });
     }
@@ -517,6 +520,14 @@ export default async function handler(req, res) {
     await tgApi(botToken, 'sendChatAction', { chat_id: chatId, action: 'typing' });
 
     const audit = await auditSolanaWallet(address);
+    await trackRentBotEvent({
+      userId: msg?.from?.id || chatId,
+      chatId,
+      isGroup: !isPrivate,
+      chatTitle: msg?.chat?.title || '',
+      event: isApprovalsCmd ? 'approvals' : 'scan',
+      meta: `${audit.emptyCount} empty`
+    });
     const report = formatAuditReport(audit, isApprovalsCmd ? 'approvals' : 'full');
 
     await tgApi(botToken, 'sendMessage', {

@@ -8,8 +8,9 @@
  */
 
 import crypto from 'crypto';
-import { TIERS, TREASURY_WALLET, LIMITS } from './config.js';
+import { TIERS, TREASURY_WALLET, LIMITS, getAdminIds } from './config.js';
 import { redisCmd, getJson, setJson, getHash, invalidateCache } from './redis.js';
+import { trackRadarRevenue, getAllAdminChatIds } from './analytics.js';
 import { rpcCall } from './scanner.js';
 import { sendHtml, escapeHtml } from './telegram.js';
 
@@ -210,6 +211,20 @@ export async function settlePayment(intent, txSig, token) {
 
   if (token) {
     await sendHtml(token, intent.chatId, confirmMsg).catch(() => {});
+  }
+
+  // Record revenue & ping all bound admin Telegram accounts immediately!
+  const solPaid = intent.lamports / 1e9;
+  await trackRadarRevenue({ tierId: intent.tierId, solAmount: solPaid, userId: intent.userId, txSig });
+  if (token) {
+    const admins = await getAllAdminChatIds(getAdminIds());
+    for (const admId of admins) {
+      await sendHtml(
+        token,
+        admId,
+        `💰 <b>NEW SOL PAYMENT RECEIVED!</b>\n▸ <b>Plan:</b> ${escapeHtml(tier.label)}\n▸ <b>Amount:</b> <code>+${solPaid.toFixed(6)} SOL</code>\n▸ <b>User:</b> <code>${intent.userId}</code>\n▸ <a href="https://solscan.io/tx/${txSig}">Solscan TX ↗</a>`
+      ).catch(() => {});
+    }
   }
 
   return { ok: true, intent, txSig };

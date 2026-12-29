@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Corexor Command Center — SolScavenger &amp; Scavenger Radar</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #04070D;
+      --surface: #09101A;
+      --card: #0D1624;
+      --border: rgba(0, 240, 255, 0.2);
+      --cyan: #00F0FF;
+      --green: #14F195;
+      --purple: #9945FF;
+      --red: #FF4D6D;
+      --text: #EEF7FF;
+      --muted: #84A1B8;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    body {
+      background:
+        radial-gradient(circle at 80% 10%, rgba(0, 240, 255, 0.08), transparent 45%),
+        radial-gradient(circle at 12% 85%, rgba(153, 69, 255, 0.08), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+    }
+
+    /* LOGIN SCREEN */
+    #login-view {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      padding: 30px 26px;
+    }
+    .badge {
+      display: inline-block;
+      background: linear-gradient(90deg, var(--green), var(--cyan));
+      color: #04090F;
+      font-weight: 900;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      padding: 4px 10px;
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .login-card h1 { font-size: 24px; font-weight: 900; margin-bottom: 6px; letter-spacing: -0.02em; }
+    .login-card p { font-size: 13px; color: var(--muted); margin-bottom: 20px; line-height: 1.45; }
+    .input {
+      width: 100%;
+      background: #050A12;
+      border: 1px solid var(--border);
+      color: #FFF;
+      padding: 12px 13px;
+      font-family: var(--mono);
+      font-size: 13.5px;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .input:focus { border-color: var(--cyan); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      padding: 12px 16px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn-primary {
+      width: 100%;
+      background: linear-gradient(90deg, var(--green), var(--cyan));
+      color: #04090F;
+    }
+    .btn-ghost {
+      background: #101B29;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 13px;
+      font-size: 12px;
+    }
+    .btn-danger {
+      background: rgba(255, 77, 109, 0.14);
+      border: 1px solid var(--red);
+      color: #FF8CA0;
+      padding: 8px 13px;
+      font-size: 12px;
+    }
+    .err { color: #FF7B93; font-size: 12.5px; margin-bottom: 12px; min-height: 18px; }
+
+    /* DASHBOARD */
+    #dash-view { display: none; max-width: 1220px; margin: 0 auto; padding: 22px 18px 48px; }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .brand-title { font-size: 21px; font-weight: 900; letter-spacing: -0.02em; }
+    .brand-title span { color: var(--cyan); }
+    .brand-sub { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--green);
+      padding: 15px 16px;
+    }
+    .kpi.cyan { border-left-color: var(--cyan); }
+    .kpi.purple { border-left-color: var(--purple); }
+    .kpi-lbl { font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+    .kpi-val { font-family: var(--mono); font-size: 24px; font-weight: 800; margin-top: 6px; color: #FFF; }
+    .kpi-val.green { color: var(--green); }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 18px;
+    }
+    .panel-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+    }
+    .panel-head h2 { font-size: 15px; font-weight: 800; letter-spacing: 0.02em; }
+    .pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border: 1px solid rgba(20, 241, 149, 0.4);
+      color: var(--green);
+      background: rgba(20, 241, 149, 0.08);
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-size: 13.5px;
+    }
+    .stat-row:last-child { border-bottom: none; }
+    .stat-row .k { color: var(--muted); }
+    .stat-row .v { font-family: var(--mono); font-weight: 700; color: #FFF; }
+    .stat-row .v.green { color: var(--green); }
+    .stat-row .v.cyan { color: var(--cyan); }
+
+    .sublist { margin-top: 12px; }
+    .sublist-title { font-family: var(--mono); font-size: 11px; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+    .chip-list { display: flex; flex-direction: column; gap: 6px; }
+    .chip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #060C14;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      padding: 7px 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      gap: 8px;
+    }
+    .chip a { color: var(--cyan); text-decoration: none; }
+
+    .feed { max-height: 310px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+    .feed-row {
+      display: grid;
+      grid-template-columns: 74px 74px 1fr 70px;
+      gap: 8px;
+      align-items: center;
+      background: #060C14;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      padding: 7px 10px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+    .app-tag { padding: 2px 6px; text-align: center; font-weight: 700; font-size: 10.5px; }
+    .app-radar { background: rgba(0, 240, 255, 0.14); color: var(--cyan); }
+    .app-rent_bot { background: rgba(20, 241, 149, 0.14); color: var(--green); }
+    .app-web { background: rgba(153, 69, 255, 0.18); color: #C59BFF; }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr 90px; gap: 8px; margin-top: 10px; }
+    @media (max-width: 680px) {
+      .form-row { grid-template-columns: 1fr; }
+      .feed-row { grid-template-columns: 64px 62px 1fr; }
+      .feed-time { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- AUTHENTICATION GATE -->
+  <section id="login-view">
+    <div class="login-card">
+      <span class="badge">Corexor Admin</span>
+      <h1>Command Center</h1>
+      <p>Sign in to monitor <strong>SolScavenger</strong> (Web + Rent Bot) and <strong>Scavenger Radar</strong> live telemetry, revenue, and sponsor slots.</p>
+      <div class="err" id="login-err"></div>
+      <form id="login-form">
+        <input id="pw-input" class="input" type="password" placeholder="Enter Admin Access Key..." autocomplete="current-password" required />
+        <button type="submit" class="btn btn-primary" id="login-btn">Unlock Dashboard</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- LIVE DUAL-APP DASHBOARD -->
+  <main id="dash-view">
+    <header class="topbar">
+      <div>
+        <div class="brand-title">COREXOR <span>//</span> DUAL-APP COMMAND CENTER</div>
+        <div class="brand-sub" id="last-updated">Connecting to live telemetry...</div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn btn-ghost" id="refresh-btn">Refresh Now</button>
+        <a class="btn btn-ghost" href="https://solscavenger.com" target="_blank" rel="noopener">SolScavenger</a>
+        <a class="btn btn-ghost" href="https://t.me/ScavengerRadarBot" target="_blank" rel="noopener">Radar Bot</a>
+        <button type="button" class="btn btn-danger" id="logout-btn">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- TOP KPI STRIP -->
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-lbl">Treasury Wallet (Live)</div>
+        <div class="kpi-val green" id="kpi-bal">— SOL</div>
+        <div class="kpi-sub" id="kpi-bal-usd">Fetching Solana RPC...</div>
+      </div>
+      <div class="kpi cyan">
+        <div class="kpi-lbl">Radar Confirmed Revenue</div>
+        <div class="kpi-val" id="kpi-rev">0.000 SOL</div>
+        <div class="kpi-sub" id="kpi-orders">0 paid orders · 20/20 lifetime left</div>
+      </div>
+      <div class="kpi purple">
+        <div class="kpi-lbl">Total Bot Users (Both Apps)</div>
+        <div class="kpi-val" id="kpi-users">0</div>
+        <div class="kpi-sub" id="kpi-dau">0 active today</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">Infra Quota (Free Tier)</div>
+        <div class="kpi-val" id="kpi-helius">0 / 25K</div>
+        <div class="kpi-sub" id="kpi-infra">Redis: — · Buy-Bots: 0/30</div>
+      </div>
+    </section>
+
+    <!-- SIDE-BY-SIDE DUAL APP METRICS -->
+    <section class="two-col">
+      <!-- APP 1: SCAVENGER RADAR -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>App 1 · @ScavengerRadarBot</h2>
+          <span class="pill" id="radar-groups-pill">0 Groups</span>
+        </div>
+        <div class="stat-row"><span class="k">Unique Users / Active Today</span><span class="v cyan" id="r-users">0 / 0</span></div>
+        <div class="stat-row"><span class="k">Token Scans (Today / Total)</span><span class="v" id="r-scans">0 / 0</span></div>
+        <div class="stat-row"><span class="k">Bundle &amp; Slot Audits (Today / Total)</span><span class="v" id="r-bundles">0 / 0</span></div>
+        <div class="stat-row"><span class="k">Checkouts Started / Paid Orders</span><span class="v green" id="r-funnel">0 / 0</span></div>
+        <div class="stat-row"><span class="k">Smart Wallets Tracked Globally</span><span class="v" id="r-wallets">0</span></div>
+
+        <div class="sublist">
+          <div class="sublist-title">Top Scanned Tokens Today</div>
+          <div class="chip-list" id="r-top-tokens"><div class="chip"><span>No scans yet today</span></div></div>
+        </div>
+
+        <div class="sublist">
+          <div class="sublist-title">Installed Telegram Groups</div>
+          <div class="chip-list" id="r-groups-list"><div class="chip"><span>No groups installed yet</span></div></div>
+        </div>
+      </div>
+
+      <!-- APP 2: SOLSCAVENGER WEB + RENT BOT -->
+      <div class="panel">
+        <div class="panel-head">
+          <h2>App 2 · SolScavenger Web + @SolScavengersbot</h2>
+          <span class="pill" id="rent-groups-pill">0 Groups</span>
+        </div>
+        <div class="stat-row"><span class="k">Web Visits Tracked (Today / Total)</span><span class="v cyan" id="s-web">0 / 0</span></div>
+        <div class="stat-row"><span class="k">Rent Bot Users / Active Today</span><span class="v" id="s-users">0 / 0</span></div>
+        <div class="stat-row"><span class="k">Wallet Rent Audits (Today / Total)</span><span class="v green" id="s-audits">0 / 0</span></div>
+        <div class="stat-row"><span class="k">Approval Revoke Scans (Total)</span><span class="v" id="s-approvals">0</span></div>
+
+        <div class="sublist">
+          <div class="sublist-title">Latest On-Chain Treasury TXs (Axes8a...ggd9)</div>
+          <div class="chip-list" id="treasury-txs"><div class="chip"><span>Loading on-chain txs...</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SPONSOR AD MANAGER + LIVE FEED -->
+    <section class="two-col">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Sponsor Footer Ad Control</h2>
+          <span class="pill" id="sponsor-status">OPEN</span>
+        </div>
+        <div class="chip" id="sponsor-current" style="margin-bottom:12px;">No active sponsor slot right now.</div>
+        <form id="sponsor-form">
+          <div class="form-row">
+            <input id="sp-text" class="input" style="margin:0" placeholder="$TICKER - Clean Scan" required />
+            <input id="sp-url" class="input" style="margin:0" placeholder="https://dexscreener.com/..." required />
+            <input id="sp-hrs" class="input" style="margin:0" type="number" min="1" max="720" value="24" />
+          </div>
+          <div style="display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;">
+            <button type="submit" class="btn btn-primary" style="width:auto; padding:9px 16px;">Set Live Sponsor</button>
+            <button type="button" class="btn btn-danger" id="clear-sponsor-btn">Clear Active Ad</button>
+          </div>
+          <div class="err" id="sp-msg" style="margin-top:8px; color:var(--green);"></div>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Live Activity Stream (Both Apps)</h2>
+          <span class="pill">REAL-TIME</span>
+        </div>
+        <div class="feed" id="activity-feed"><div class="chip"><span>Waiting for live user actions...</span></div></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const TOKEN_KEY = 'corexor_build_token';
+      const loginView = document.getElementById('login-view');
+      const dashView = document.getElementById('dash-view');
+      const loginErr = document.getElementById('login-err');
+      let refreshTimer = null;
+
+      function getToken() { return sessionStorage.getItem(TOKEN_KEY) || ''; }
+      function setToken(t) { sessionStorage.setItem(TOKEN_KEY, t); }
+      function clearToken() { sessionStorage.removeItem(TOKEN_KEY); }
+
+      function showLogin(msg) {
+        if (refreshTimer) clearInterval(refreshTimer);
+        dashView.style.display = 'none';
+        loginView.style.display = 'flex';
+        loginErr.textContent = msg || '';
+      }
+
+      function showDash() {
+        loginView.style.display = 'none';
+        dashView.style.display = 'block';
+        loadStats();
+        if (refreshTimer) clearInterval(refreshTimer);
+        refreshTimer = setInterval(loadStats, 15000);
+      }
+
+      function relTime(ts) {
+        if (!ts) return '—';
+        const s = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (s < 60) return s + 's ago';
+        if (s < 3600) return Math.floor(s / 60) + 'm ago';
+        if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+        return Math.floor(s / 86400) + 'd ago';
+      }
+
+      function esc(str) {
+        return String(str || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      }
+
+      async function loadStats() {
+        const tok = getToken();
+        if (!tok) return showLogin('');
+        try {
+          const res = await fetch('/api/admin-stats', { headers: { Authorization: 'Bearer ' + tok } });
+          if (res.status === 401) { clearToken(); return showLogin('Session expired. Please sign in again.'); }
+          const d = await res.json();
+          if (!d.ok) return;
+
+          document.getElementById('last-updated').textContent = 'LIVE SYNC · UTC ' + d.dayUtc + ' · Updated ' + new Date(d.generatedAt).toLocaleTimeString();
+
+          // KPIs
+          document.getElementById('kpi-bal').textContent = d.treasury.sol !== null ? d.treasury.sol.toFixed(4) + ' SOL' : 'RPC Busy';
+          document.getElementById('kpi-bal-usd').textContent = d.treasury.usd !== null
+            ? '~$' + d.treasury.usd.toFixed(2) + ' USD (SOL ~$' + d.treasury.solPriceUsd.toFixed(2) + ')'
+            : d.treasury.wallet.slice(0, 6) + '...' + d.treasury.wallet.slice(-4);
+
+          document.getElementById('kpi-rev').textContent = d.radar.revenueSol.toFixed(4) + ' SOL';
+          document.getElementById('kpi-orders').textContent =
+            d.radar.paidOrders + ' paid orders · ' + d.radar.lifetimeSeats.remaining + '/' + d.radar.lifetimeSeats.cap + ' lifetime left';
+
+          document.getElementById('kpi-users').textContent = String(d.radar.totalUsers + d.solscavenger.rentBotUsers);
+          document.getElementById('kpi-dau').textContent =
+            (d.radar.activeToday + d.solscavenger.rentBotActiveToday) + ' active today (' + d.radar.activeToday + ' Radar · ' + d.solscavenger.rentBotActiveToday + ' Rent)';
+
+          document.getElementById('kpi-helius').textContent = d.infra.heliusEventsToday + ' / ' + d.infra.heliusDailyCap;
+          document.getElementById('kpi-infra').textContent =
+            'Redis: ' + (d.infra.redisConnected ? 'ON' : 'MEM') + ' · Buy-Bots: ' + d.infra.freeBuyBotsActive + '/' + d.infra.freeBuyBotsCap;
+
+          // App 1: Radar
+          document.getElementById('radar-groups-pill').textContent = d.radar.groupsCount + ' Groups';
+          document.getElementById('r-users').textContent = d.radar.totalUsers + ' / ' + d.radar.activeToday;
+          document.getElementById('r-scans').textContent = d.radar.scansToday + ' / ' + d.radar.scansTotal;
+          document.getElementById('r-bundles').textContent = d.radar.bundlesToday + ' / ' + d.radar.bundlesTotal;
+          document.getElementById('r-funnel').textContent = d.radar.checkoutsStarted + ' / ' + d.radar.paidOrders;
+          document.getElementById('r-wallets').textContent = String(d.infra.smartWalletsTracked);
+
+          document.getElementById('r-top-tokens').innerHTML = d.radar.topTokens.length
+            ? d.radar.topTokens.map((t) => '<div class="chip"><a href="https://dexscreener.com/solana/' + encodeURIComponent(t.mint) + '" target="_blank">' + esc(t.mint.slice(0, 8) + '...' + t.mint.slice(-6)) + '</a><span>' + t.scans + ' scans</span></div>').join('')
+            : '<div class="chip"><span>No scans recorded yet today</span></div>';
+
+          document.getElementById('r-groups-list').innerHTML = d.radar.groups.length
+            ? d.radar.groups.map((g) => '<div class="chip"><span>' + esc(g.title) + '</span><span style="color:var(--muted)">' + esc(g.id) + '</span></div>').join('')
+            : '<div class="chip"><span>No groups installed yet</span></div>';
+
+          // App 2: SolScavenger
+          document.getElementById('rent-groups-pill').textContent = d.solscavenger.rentBotGroups + ' Groups';
+          document.getElementById('s-web').textContent = d.solscavenger.webVisitsToday + ' / ' + d.solscavenger.webVisitsTotal;
+          document.getElementById('s-users').textContent = d.solscavenger.rentBotUsers + ' / ' + d.solscavenger.rentBotActiveToday;
+          document.getElementById('s-audits').textContent = d.solscavenger.walletAuditsToday + ' / ' + d.solscavenger.walletAuditsTotal;
+          document.getElementById('s-approvals').textContent = String(d.solscavenger.approvalScansTotal);
+
+          document.getElementById('treasury-txs').innerHTML = d.treasury.recentTxs.length
+            ? d.treasury.recentTxs.map((tx) => '<div class="chip"><a href="https://solscan.io/tx/' + encodeURIComponent(tx.sig) + '" target="_blank">' + esc(tx.sig.slice(0, 10) + '...' + tx.sig.slice(-6)) + '</a><span>' + (tx.err ? 'ERR' : relTime(tx.time)) + '</span></div>').join('')
+            : '<div class="chip"><span>No recent transactions</span></div>';
+
+          // Sponsor
+          if (d.radar.activeSponsor) {
+            document.getElementById('sponsor-status').textContent = 'LIVE';
+            document.getElementById('sponsor-current').innerHTML =
+              '<a href="' + esc(d.radar.activeSponsor.url) + '" target="_blank">' + esc(d.radar.activeSponsor.text) + '</a><span>Ends ' + new Date(d.radar.activeSponsor.endTs).toLocaleString() + '</span>';
+          } else {
+            document.getElementById('sponsor-status').textContent = 'OPEN';
+            document.getElementById('sponsor-current').textContent = 'No active sponsor slot right now.';
+          }
+
+          // Live Feed
+          document.getElementById('activity-feed').innerHTML = d.feed.length
+            ? d.feed.map((f) => {
+                const cls = f.app === 'radar' ? 'app-radar' : f.app === 'rent_bot' ? 'app-rent_bot' : 'app-web';
+                const lbl = f.app === 'radar' ? 'RADAR' : f.app === 'rent_bot' ? 'RENT' : 'WEB';
+                return '<div class="feed-row"><span class="app-tag ' + cls + '">' + lbl + '</span><strong>' + esc(f.ev) + '</strong><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc((f.grp ? '[' + f.grp + '] ' : '') + (f.meta || (f.uid ? 'user …' + f.uid : ''))) + '</span><span class="feed-time" style="color:var(--muted);text-align:right;">' + relTime(f.ts) + '</span></div>';
+              }).join('')
+            : '<div class="chip"><span>No live events recorded yet</span></div>';
+        } catch (err) {
+          document.getElementById('last-updated').textContent = 'Sync warning: ' + (err.message || 'network');
+        }
+      }
+
+      document.getElementById('login-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        loginErr.textContent = '';
+        const pw = document.getElementById('pw-input').value;
+        const btn = document.getElementById('login-btn');
+        btn.textContent = 'Verifying...';
+        try {
+          const res = await fetch('/api/admin-stats', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'login', password: pw })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            loginErr.textContent = data.error || 'Invalid access key.';
+          } else {
+            setToken(data.token);
+            document.getElementById('pw-input').value = '';
+            showDash();
+          }
+        } catch {
+          loginErr.textContent = 'Network error. Please retry.';
+        } finally {
+          btn.textContent = 'Unlock Dashboard';
+        }
+      });
+
+      document.getElementById('sponsor-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const msgEl = document.getElementById('sp-msg');
+        msgEl.textContent = '';
+        const res = await fetch('/api/admin-stats', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + getToken() },
+          body: JSON.stringify({
+            action: 'set_sponsor',
+            text: document.getElementById('sp-text').value,
+            url: document.getElementById('sp-url').value,
+            hours: Number(document.getElementById('sp-hrs').value || 24)
+          })
+        });
+        const d = await res.json();
+        msgEl.style.color = d.ok ? 'var(--green)' : '#FF7B93';
+        msgEl.textContent = d.ok ? 'Sponsor slot updated live!' : (d.error || 'Update failed');
+        if (d.ok) { document.getElementById('sp-text').value = ''; document.getElementById('sp-url').value = ''; loadStats(); }
+      });
+
+      document.getElementById('clear-sponsor-btn').addEventListener('click', async function () {
+        const msgEl = document.getElementById('sp-msg');
+        const res = await fetch('/api/admin-stats', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + getToken() },
+          body: JSON.stringify({ action: 'clear_sponsor' })
+        });
+        const d = await res.json();
+        msgEl.style.color = d.ok ? 'var(--green)' : '#FF7B93';
+        msgEl.textContent = d.ok ? 'Sponsor slot cleared!' : (d.error || 'Failed');
+        if (d.ok) loadStats();
+      });
+
+      document.getElementById('refresh-btn').addEventListener('click', loadStats);
+      document.getElementById('logout-btn').addEventListener('click', function () { clearToken(); showLogin('Signed out.'); });
+
+      if (getToken()) showDash();
+      else showLogin('');
+    })();
+  </script>
+</body>
+</html>

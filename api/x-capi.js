@@ -10,6 +10,7 @@
  */
 
 import crypto from 'crypto';
+import { trackWebEvent } from './_radar/analytics.js';
 
 const ALLOWED_ORIGINS = [
   'https://solscavenger.com',
@@ -78,6 +79,9 @@ export default async function handler(req, res) {
   const eventSourceUrl = typeof body.event_source_url === 'string' && body.event_source_url.startsWith('http')
     ? body.event_source_url.slice(0, 512)
     : 'https://solscavenger.com/';
+
+  // Log lightweight visit metric into unified Upstash Redis analytics for /build dashboard
+  await trackWebEvent({ event: 'visit', source: eventSourceUrl.replace(/^https?:\/\/[^/]+/i, '') || '/' });
 
   const conversionId = typeof body.conversion_id === 'string' && body.conversion_id.trim()
     ? body.conversion_id.trim().slice(0, 128)

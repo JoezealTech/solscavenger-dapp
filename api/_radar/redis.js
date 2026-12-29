@@ -172,6 +172,49 @@ function runMemoryCmd(args) {
       .sort((a, b) => a[1] - b[1])
       .map(([m]) => m);
   }
+  if (op === 'ZINCRBY') {
+    let e = memGetEntry(key);
+    if (!e || e.type !== 'zset') { e = { type: 'zset', val: new Map(), exp: null }; memStore.set(key, e); }
+    const inc = Number(args[2] || 0);
+    const member = String(args[3]);
+    const next = (e.val.get(member) || 0) + inc;
+    e.val.set(member, next);
+    return String(next);
+  }
+  if (op === 'ZREVRANGE') {
+    const e = memGetEntry(key);
+    if (!e || e.type !== 'zset') return [];
+    const sorted = Array.from(e.val.entries()).sort((a, b) => b[1] - a[1]);
+    const start = Number(args[2] || 0);
+    const stop = Number(args[3] ?? -1);
+    const withScores = String(args[4] || '').toUpperCase() === 'WITHSCORES';
+    const slice = sorted.slice(start, stop < 0 ? sorted.length + stop + 1 : stop + 1);
+    if (!withScores) return slice.map(([m]) => m);
+    const out = [];
+    for (const [m, s] of slice) out.push(m, String(s));
+    return out;
+  }
+  if (op === 'LPUSH') {
+    let e = memGetEntry(key);
+    if (!e || e.type !== 'list') { e = { type: 'list', val: [], exp: null }; memStore.set(key, e); }
+    for (let i = 2; i < args.length; i++) e.val.unshift(String(args[i]));
+    return e.val.length;
+  }
+  if (op === 'LTRIM') {
+    const e = memGetEntry(key);
+    if (!e || e.type !== 'list') return 'OK';
+    const start = Number(args[2] || 0);
+    const stop = Number(args[3] ?? -1);
+    e.val = e.val.slice(start, stop < 0 ? e.val.length + stop + 1 : stop + 1);
+    return 'OK';
+  }
+  if (op === 'LRANGE') {
+    const e = memGetEntry(key);
+    if (!e || e.type !== 'list') return [];
+    const start = Number(args[2] || 0);
+    const stop = Number(args[3] ?? -1);
+    return e.val.slice(start, stop < 0 ? e.val.length + stop + 1 : stop + 1);
+  }
   return null;
 }
 

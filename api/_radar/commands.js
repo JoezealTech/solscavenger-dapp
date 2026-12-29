@@ -60,8 +60,26 @@ import {
   buildReferralCard
 } from './cards.js';
 import { sendHtml, sendPhotoHtml, editHtml, answerCb, escapeHtml, shortAddr } from './telegram.js';
-import { auditSolanaWallet } from '../telegram.js';
+import {
+  trackRadarEvent,
+  isDynamicAdmin,
+  addDynamicAdmin
+} from './analytics.js';
 
+import { auditSolanaWallet } from '../telegram.js';
+import crypto from 'crypto';
+
+function verifyAdminPassword(candidate) {
+  const expected = String(process.env.ADMIN_DASHBOARD_PASSWORD || '').trim();
+  const given = String(candidate || '').trim();
+  if (!expected || !given || expected.length !== given.length) return false;
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(given));
+}
+
+async function isAuthorizedAdmin(userId) {
+  if (getAdminIds().has(String(userId))) return true;
+  return isDynamicAdmin(userId);
+}
 function isGroupChat(chat) {
   return chat?.type === 'group' || chat?.type === 'supergroup';
 }
@@ -273,7 +291,7 @@ async function sendWalletsControlPanel({ token, chatId, userId, messageId = null
 }
 
 async function sendUnifiedStatus({ token, chatId, userId }) {
-  const isAdmin = getAdminIds().has(String(userId));
+  const isAdmin = await isAuthorizedAdmin(userId);
   const [sub, wallets, pausedFlag] = await Promise.all([
     getSubscription(userId),
     getHash(`cfg:w:${chatId}`),
@@ -309,7 +327,7 @@ async function sendUnifiedStatus({ token, chatId, userId }) {
 }
 
 async function handleSponsorCopySubmission({ token, chatId, userId, argRest }) {
-  const isAdmin = getAdminIds().has(String(userId));
+  const isAdmin = await isAuthorizedAdmin(userId);
   const credit = await getJson(`sponsor:credit:${userId}`);
   if (!isAdmin && !credit) {
     return sendHtml(
@@ -355,6 +373,17 @@ export async function handleCallbackQuery(token, cbQuery) {
   const isGroup = isGroupChat(cbQuery?.message?.chat);
 
   if (!chatId) return;
+
+  const chatTitle = cbQuery?.message?.chat?.title || '';
+  if (data.startsWith('cb:pay:')) {
+    trackRadarEvent({ userId, chatId, isGroup, chatTitle, event: 'checkout', meta: data.split(':')[2] });
+  } else if (data.startsWith('cb:demo:') || data.startsWith('cb:scan:') || data.startsWith('cb:ref:')) {
+    trackRadarEvent({ userId, chatId, isGroup, chatTitle, event: 'scan', meta: data.split(':')[2] });
+  } else if (data.startsWith('cb:tab:bd:') || data.startsWith('cb:scanbd:')) {
+    trackRadarEvent({ userId, chatId, isGroup, chatTitle, event: 'bundle', meta: data.split(':').pop() });
+  } else if (data === 'cb:menu:upgrade' || data === 'cb:menu:sponsor' || data === 'cb:menu:donate') {
+    trackRadarEvent({ userId, chatId, isGroup, chatTitle, event: data.split(':')[2] });
+  }
 
   if (data === 'cb:home') {
     await answerCb(token, cbQuery.id);
@@ -659,9 +688,38 @@ export async function handleMessage(token, message) {
 
   if (!chatId || !rawText) return;
 
+  const chatTitle = message?.chat?.title || '';
   const parts = rawText.split(/\s+/);
   const cmdRaw = parts[0].toLowerCase().replace(/@[a-z0-9_]+$/i, '');
   const argRest = rawText.slice(parts[0].length).trim();
+
+  // Lightweight live telemetry tracking (1 batched Redis pipeline)
+  if (cmdRaw === '/start') {
+    trackRadarEvent({ userId, chatId, isGroup, chatTitle, event: 'start', meta: argRest.slice(0, 20) });
+  } else if (cmdRaw === '/check' || cmdRaw === '/ca' || cmdRaw === '/scan') {
+    trackRadarEvent({ userId, chatId, isGroup, chatTitle, event: 'scan', meta: argRest.slice(0, 44) });
+  } else if (cmdRaw === '/buybot') {
+    trackRadarEvent({ userId, chatId, isGroup, chatTitle, event: 'buybot', meta: argRest.slice(0, 44) });
+  } else if (cmdRaw === '/track') {
+    trackRadarEvent({ userId, chatId, isGroup, chatTitle, event: 'track', meta: argRest.slice(0, 44) });
+  }
+
+  // /admin [password] — Password-protected Telegram admin bind & live dual-app summary
+  if (cmdRaw === '/admin') {
+    if (argRest && !isGroup && verifyAdminPassword(argRest)) {
+      await addDynamicAdmin(userId);
+      return sendHtml(
+        token,
+        chatId,
+        `🔐 <b>Admin Access Unlocked!</b>\n\nYour Telegram account (<code>${userId}</code>) is now authorized for:\n• <code>/admin</code> — Live dual-app dashboard\n• <code>/setad</code> &amp; <code>/clearad</code> — Manage sponsor footer\n• Instant SOL payment notifications\n\nWeb Command Center: <a href="https://solscavenger.com/build">solscavenger.com/build</a>`
+      );
+    }
+    const okAdmin = await isAuthorizedAdmin(userId);
+    if (!okAdmin) {
+      return sendHtml(token, chatId, `🔒 Admin-only. In DM, send <code>/admin &lt;password&gt;</code> or open <a href="https://solscavenger.com/build">solscavenger.com/build</a>.`);
+    }
+    return sendUnifiedStatus({ token, chatId, userId });
+  }
 
   // Check if user is answering a guided zero-command prompt (Track / Rent / Buy-Bot)
   if (!rawText.startsWith('/')) {
@@ -868,7 +926,8 @@ export async function handleMessage(token, message) {
 
   // Admin-only instant sponsor kill-switch
   if (cmdRaw === '/clearad' || cmdRaw === '/removead') {
-    if (!getAdminIds().has(String(userId))) {
+    const okAdmin = await isAuthorizedAdmin(userId);
+    if (!okAdmin) {
       return sendHtml(token, chatId, `🔒 Admin-only command.`);
     }
     await clearAllSponsors();
@@ -910,6 +969,7 @@ export async function handleMessage(token, message) {
   // Auto-detect bare Solana CA pasted in DMs or Groups (zero spam)
   const trimmedMatch = rawText.match(/^([1-9A-HJ-NP-Za-km-z]{32,44})$/);
   if (trimmedMatch) {
+    trackRadarEvent({ userId, chatId, isGroup, chatTitle, event: 'scan', meta: trimmedMatch[1] });
     return runTokenScanAndSend({ token, chatId, mint: trimmedMatch[1], isGroup });
   }
 
