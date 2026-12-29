@@ -84,7 +84,19 @@ export const LIMITS = {
   REFERRAL_SPLIT_PCT: 20
 };
 
-// Curated public high-activity Solana smart-money / whale wallets for 1-click Starter Pack
+// Known high-frequency DEX/AMM/program/exchange authorities that must NEVER be tracked as "smart wallets"
+export const BLOCKED_TRACK_WALLETS = new Set([
+  '5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1', // Raydium V4 AMM Authority
+  'H6ARHf6YXhGYeQfUzQNGk6rDNnLBQKrenN712K4AQJEG', // Pyth Oracle
+  'GJRs4FwHtemZ5ZE9x3FNvJ8TMwitKTh21yxdRPqn7npE', // Coinbase Hot
+  '2ojv9BAiHUrvsm9gxDe7fJSzbNZSJcxZvf8dqmWGHG8S', // Binance Hot
+  'ASTyfSima4LLAdDgoFGkgqoKowG1LZFDr9fAQrg7iaJZ', // MEXC Hot
+  '675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8', // Raydium Program
+  'JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4',  // Jupiter V6
+  '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P'   // Pump.fun Program
+]);
+
+// Curated human-paced public Solana trader wallets (NEVER AMM or CEX hot wallets!)
 // Can be overridden via RADAR_STARTER_WALLETS JSON env var
 export function getStarterWallets() {
   if (process.env.RADAR_STARTER_WALLETS) {
@@ -96,11 +108,11 @@ export function getStarterWallets() {
     }
   }
   return [
-    { address: '5Q544fKrFoe6tsEbD7S8EmxGTJYAKtTVhAW5Q5pge4j1', label: 'Raydium Smart Flow' },
-    { address: 'H6ARHf6YXhGYeQfUzQNGk6rDNnLBQKrenN712K4AQJEG', label: 'Solana Whale Alpha 1' },
-    { address: 'GJRs4FwHtemZ5ZE9x3FNvJ8TMwitKTh21yxdRPqn7npE', label: 'Active Trench Sniper' },
-    { address: '2ojv9BAiHUrvsm9gxDe7fJSzbNZSJcxZvf8dqmWGHG8S', label: 'High-Vol Momentum' },
-    { address: 'ASTyfSima4LLAdDgoFGkgqoKowG1LZFDr9fAQrg7iaJZ', label: 'DeFi Smart Money' }
+    { address: 'AVAZvHLR2PcWpDf8BXY4rVxNHYRBytycHkcB5z5QNXYm', label: 'Ansem Public' },
+    { address: 'suqh5sHtr8HyJ7q8scBimULPkPpA557prMG47xCHQfK', label: 'Cupsey Trench' },
+    { address: 'DNfuF1L62WWyW3pNakVkyGGFzVVhj4Yr52jSmdTyeBHm', label: 'Gake Alpha' },
+    { address: '4Be9CvxqHW6BYiRAxW9Q3xu1ycTMWaL5z8NX4HR3ha7t', label: 'Mitch Trench' },
+    { address: 'Ez2jp3rwXUbaPv7GHZpHLaE55X84qK96iQ8W91a2B1kP', label: 'Solana Whale Watch' }
   ];
 }
 

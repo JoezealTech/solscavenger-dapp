@@ -115,7 +115,7 @@ export function buildWelcomeCard(botUsername = RADAR_BOT_USERNAME, isPro = false
     inline_keyboard: [
       [
         { text: '🔍 Live Demo ($BONK)', callback_data: `cb:demo:${DEMO_TOKEN_MINT}` },
-        { text: '🎯 Smart Wallets', callback_data: 'cb:starter' }
+        { text: '🎯 Smart Wallets', callback_data: 'cb:menu:wallets' }
       ],
       [
         { text: `⭐ Buy Pro (${TIERS.pro_dm.sol} SOL)`, callback_data: 'cb:menu:upgrade' },
@@ -351,10 +351,71 @@ export function buildSmartWalletAlertCard({ wallet, label, side, token, solAmoun
           { text: '📋 Copy CA', copy_text: { text: token.mint } },
           { text: '🔍 Full Scan', callback_data: `cb:ref:${token.mint}` },
           { text: '🔬 Bundle', callback_data: `cb:tab:bd:${token.mint}` }
+        ],
+        [
+          { text: '🔕 Pause Alerts', callback_data: 'cb:mute' },
+          { text: '❌ Untrack Wallet', callback_data: `cb:untrk:${wallet}` }
         ]
       ]
     }
   };
+}
+
+/**
+ * 4B. Smart-Money Control Panel (Manage, Pause, Resume, Untrack, Clear All)
+ */
+export function buildSmartWalletsMenuCard({ wallets = {}, maxWallets = 2, isPaused = false, isPro = false }) {
+  const entries = Object.entries(wallets);
+  const statusBadge = isPaused ? '🔕 PAUSED' : '🔔 ACTIVE';
+
+  const listLines =
+    entries.length > 0
+      ? entries.map(([w, lbl], i) => `${i + 1}. <b>${escapeHtml(lbl)}</b> — <code>${shortAddr(w)}</code>`)
+      : ['<i>No smart wallets tracked yet.</i>'];
+
+  const lines = [
+    `🎯 <b>SMART-MONEY CONTROL PANEL</b>  ·  <code>${statusBadge}</code>`,
+    `Slots Used: <code>${entries.length}/${maxWallets}</code> (${isPro ? 'PRO' : 'FREE'} · min alert: <code>0.5+ SOL</code>)`,
+    ``,
+    `<blockquote><b>Tracked Wallets</b>`,
+    ...listLines,
+    `</blockquote>`,
+    ``,
+    `<i>Add custom wallet: <code>/track &lt;SOL_wallet&gt; [Label]</code></i>`,
+    `<i>Instant stop anytime: <code>/stop</code> or tap <b>Pause Alerts</b> below.</i>`
+  ];
+
+  const rows = [];
+
+  // Per-wallet 1-tap remove buttons (up to 6 shown cleanly)
+  for (let i = 0; i < Math.min(entries.length, 6); i += 2) {
+    const row = [];
+    for (let j = i; j < Math.min(i + 2, entries.length); j++) {
+      const [w, lbl] = entries[j];
+      row.push({ text: `❌ ${String(lbl).slice(0, 14)}`, callback_data: `cb:untrk:${w}` });
+    }
+    rows.push(row);
+  }
+
+  rows.push([
+    isPaused
+      ? { text: '🔔 Resume Alerts', callback_data: 'cb:unmute' }
+      : { text: '🔕 Pause All Alerts', callback_data: 'cb:mute' },
+    entries.length > 0
+      ? { text: '🗑️ Clear All Wallets', callback_data: 'cb:clearw' }
+      : { text: '🎯 Import Top Traders', callback_data: 'cb:starter' }
+  ]);
+
+  if (entries.length > 0 && entries.length < maxWallets) {
+    rows.push([{ text: '🎯 Import Curated Traders', callback_data: 'cb:starter' }]);
+  }
+
+  rows.push([
+    { text: `⭐ Unlock 50 Wallets (${TIERS.pro_dm.sol} SOL)`, callback_data: 'cb:menu:upgrade' },
+    { text: '🏠 Main Menu', callback_data: 'cb:home' }
+  ]);
+
+  return { text: lines.join('\n'), reply_markup: { inline_keyboard: rows } };
 }
 
 /**

@@ -7,7 +7,7 @@
  * - Debounced Helius webhook address sync (saves 100-credit PUT calls)
  */
 
-import { QUOTE_MINTS, LIMITS, getHeliusApiKey } from './config.js';
+import { QUOTE_MINTS, LIMITS, BLOCKED_TRACK_WALLETS, getHeliusApiKey } from './config.js';
 import {
   redisCmd,
   redisPipeline,
@@ -195,7 +195,9 @@ export async function handleSmartStream(events, token) {
 
   for (const tx of events) {
     const swap = parseSwapEvent(tx, watchedSet);
-    if (!swap) continue;
+    if (!swap || BLOCKED_TRACK_WALLETS.has(swap.actor)) continue;
+    // Ignore noisy tiny swaps (< 0.5 SOL) so smart-money alerts stay high-signal
+    if (swap.solAmount < 0.5) continue;
 
     // Retry dedupe
     const fresh = await redisCmd('SET', `dedupe:tx:${swap.sig}`, '1', 'EX', 300, 'NX');
@@ -207,9 +209,15 @@ export async function handleSmartStream(events, token) {
     const tokenMeta = await getQuickTokenMeta(swap.mint);
     const usdAmount = swap.solAmount * solPriceUsd;
 
-    // 1. Direct Smart-Wallet Follower Fan-out
+    // 1. Direct Smart-Wallet Follower Fan-out (respects per-chat Pause + 15s anti-flood cooldown)
     if (Array.isArray(subscribers) && subscribers.length > 0) {
       for (const chatId of subscribers) {
+        const paused = await redisCmd('GET', `alerts:paused:${chatId}`);
+        if (paused === '1') continue;
+
+        const cooldown = await redisCmd('SET', `rl:smart:${chatId}`, '1', 'EX', 15, 'NX');
+        if (cooldown !== 'OK') continue;
+
         const labels = await cachedRead(`cfg:w:${chatId}`, 60000, () => getHash(`cfg:w:${chatId}`));
         const label = labels?.[swap.actor] || '';
         const card = buildSmartWalletAlertCard({
@@ -265,6 +273,8 @@ export async function handleSmartStream(events, token) {
             redisCmd('SMEMBERS', 'subs:confluence')
           );
           for (const chatId of Array.isArray(confSubs) ? confSubs : []) {
+            const paused = await redisCmd('GET', `alerts:paused:${chatId}`);
+            if (paused === '1') continue;
             await sendHtml(token, chatId, confCard.text, confCard.reply_markup).catch(() => {});
           }
           // Optional public Intel channel teaser broadcast

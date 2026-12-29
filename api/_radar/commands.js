@@ -11,6 +11,7 @@ import {
   DEMO_TOKEN_MINT,
   LIMITS,
   TIERS,
+  BLOCKED_TRACK_WALLETS,
   getStarterWallets,
   getAdminIds
 } from './config.js';
@@ -35,6 +36,7 @@ import { syncWebhookAddresses } from './helius.js';
 import {
   buildWelcomeCard,
   buildTokenScanCard,
+  buildSmartWalletsMenuCard,
   buildRentBridgeCard,
   buildUpgradeMenuCard,
   buildCheckoutCard,
@@ -81,6 +83,13 @@ async function runTokenScanAndSend({ token, chatId, mint, messageId = null, isGr
 }
 
 async function addTrackedWallet({ chatId, userId, wallet, label }) {
+  if (BLOCKED_TRACK_WALLETS.has(wallet)) {
+    return {
+      ok: false,
+      msg: `⚠️ <b>Cannot track protocol / exchange hot wallet</b> (<code>${shortAddr(wallet)}</code>).\nHigh-frequency AMM/CEX addresses generate hundreds of swaps/sec. Please track an individual trader wallet instead.`
+    };
+  }
+
   const sub = await getSubscription(userId);
   const current = await getHash(`cfg:w:${chatId}`);
   const count = Object.keys(current).length;
@@ -96,7 +105,8 @@ async function addTrackedWallet({ chatId, userId, wallet, label }) {
   await Promise.all([
     redisCmd('HSET', `cfg:w:${chatId}`, wallet, cleanLabel),
     redisCmd('SADD', `subs:w:${wallet}`, String(chatId)),
-    redisCmd('SADD', 'subs:confluence', String(chatId))
+    redisCmd('SADD', 'subs:confluence', String(chatId)),
+    redisCmd('DEL', `alerts:paused:${chatId}`)
   ]);
   invalidateCache(`cfg:w:${chatId}`);
   invalidateCache(`subs:w:${wallet}`);
@@ -110,8 +120,66 @@ async function addTrackedWallet({ chatId, userId, wallet, label }) {
 
   return {
     ok: true,
-    msg: `✅ <b>Tracking Smart Wallet</b>\n• <b>Label:</b> ${escapeHtml(cleanLabel)}\n• <b>Address:</b> <code>${wallet}</code>\n• <b>Slots Used:</b> <code>${current[wallet] ? count : count + 1}/${sub.maxWallets}</code>\n\n<i>You will get live alerts on swaps + 3-wallet confluence signals.</i>`
+    msg: `✅ <b>Tracking Smart Wallet</b>\n• <b>Label:</b> ${escapeHtml(cleanLabel)}\n• <b>Address:</b> <code>${wallet}</code>\n• <b>Slots Used:</b> <code>${current[wallet] ? count : count + 1}/${sub.maxWallets}</code>\n\n<i>Alerts filter swaps ≥ 0.5 SOL (max 1 every 15s). Pause anytime with <code>/stop</code>.</i>`
   };
+}
+
+async function untrackWallet({ chatId, wallet }) {
+  await Promise.all([
+    redisCmd('HDEL', `cfg:w:${chatId}`, wallet),
+    redisCmd('SREM', `subs:w:${wallet}`, String(chatId))
+  ]);
+  invalidateCache(`cfg:w:${chatId}`);
+  invalidateCache(`subs:w:${wallet}`);
+  const remaining = Number(await redisCmd('SCARD', `subs:w:${wallet}`)) || 0;
+  if (remaining === 0) {
+    await redisCmd('SREM', 'wh:smart', wallet);
+    invalidateCache('wh:smart');
+    await syncWebhookAddresses('smart').catch(() => {});
+  }
+}
+
+async function clearAllWallets({ chatId }) {
+  const current = await getHash(`cfg:w:${chatId}`);
+  const wallets = Object.keys(current);
+  await Promise.all([
+    redisCmd('DEL', `cfg:w:${chatId}`),
+    redisCmd('SREM', 'subs:confluence', String(chatId)),
+    redisCmd('SET', `alerts:paused:${chatId}`, '1')
+  ]);
+  invalidateCache(`cfg:w:${chatId}`);
+  invalidateCache('subs:confluence');
+  let whChanged = false;
+  for (const w of wallets) {
+    await redisCmd('SREM', `subs:w:${w}`, String(chatId));
+    invalidateCache(`subs:w:${w}`);
+    const rem = Number(await redisCmd('SCARD', `subs:w:${w}`)) || 0;
+    if (rem === 0) {
+      await redisCmd('SREM', 'wh:smart', w);
+      whChanged = true;
+    }
+  }
+  if (whChanged) {
+    invalidateCache('wh:smart');
+    await syncWebhookAddresses('smart').catch(() => {});
+  }
+  return wallets.length;
+}
+
+async function sendWalletsControlPanel({ token, chatId, userId, messageId = null }) {
+  const [wallets, sub, pausedFlag] = await Promise.all([
+    getHash(`cfg:w:${chatId}`),
+    getSubscription(userId),
+    redisCmd('GET', `alerts:paused:${chatId}`)
+  ]);
+  const card = buildSmartWalletsMenuCard({
+    wallets,
+    maxWallets: sub.maxWallets,
+    isPaused: pausedFlag === '1',
+    isPro: sub.isPro
+  });
+  if (messageId) return editHtml(token, chatId, messageId, card.text, card.reply_markup);
+  return sendHtml(token, chatId, card.text, card.reply_markup);
 }
 
 async function addBuyBot({ chatId, userId, mint, minBuyUsd = 15 }) {
@@ -248,32 +316,48 @@ export async function handleCallbackQuery(token, cbQuery) {
     }
   }
 
+  if (data === 'cb:mute') {
+    await redisCmd('SET', `alerts:paused:${chatId}`, '1');
+    await answerCb(token, cbQuery.id, '🔕 All Smart-Money alerts paused!', true);
+    return sendWalletsControlPanel({ token, chatId, userId });
+  }
+
+  if (data === 'cb:unmute') {
+    await redisCmd('DEL', `alerts:paused:${chatId}`);
+    await answerCb(token, cbQuery.id, '🔔 Smart-Money alerts resumed!', true);
+    return sendWalletsControlPanel({ token, chatId, userId, messageId });
+  }
+
+  if (data.startsWith('cb:untrk:')) {
+    const wallet = data.split(':')[2];
+    await untrackWallet({ chatId, wallet });
+    await answerCb(token, cbQuery.id, `❌ Untracked ${shortAddr(wallet)}`);
+    return sendWalletsControlPanel({ token, chatId, userId });
+  }
+
+  if (data === 'cb:clearw') {
+    const removed = await clearAllWallets({ chatId });
+    await answerCb(token, cbQuery.id, `🗑️ Cleared ${removed} wallets & paused alerts.`, true);
+    return sendWalletsControlPanel({ token, chatId, userId, messageId });
+  }
+
   if (data === 'cb:starter') {
-    await answerCb(token, cbQuery.id, 'Importing curated smart wallets...');
+    await answerCb(token, cbQuery.id, 'Importing curated Solana traders...');
     const sub = await getSubscription(userId);
     const starters = getStarterWallets();
     const limit = sub.isPro ? starters.length : LIMITS.FREE_WALLETS;
-    let added = 0;
     for (const s of starters.slice(0, limit)) {
-      const r = await addTrackedWallet({ chatId, userId, wallet: s.address, label: s.label });
-      if (r.ok) added++;
+      await addTrackedWallet({ chatId, userId, wallet: s.address, label: s.label });
     }
-    const msg = [
-      `🎯 <b>SMART-WALLET STARTER PACK IMPORTED!</b>`,
-      `Added <code>${added}</code> curated Solana smart-money wallets to your feed.`,
-      ``,
-      sub.isPro
-        ? `✅ <b>Pro Active:</b> All starter wallets + real-time 3-wallet confluence unlocked!`
-        : `🆓 <b>Free Tier:</b> Top <code>${LIMITS.FREE_WALLETS}</code> wallets active. Upgrade to <b>Pro (${TIERS.pro_dm.sol} SOL/mo)</b> to unlock all <b>50 custom wallets</b> &amp; instant confluence pings.`
-    ].join('\n');
-    return sendHtml(token, chatId, msg, {
-      inline_keyboard: [[{ text: '⭐ Unlock 50 Wallets (Pro)', callback_data: 'cb:menu:upgrade' }]]
-    });
+    return sendWalletsControlPanel({ token, chatId, userId });
   }
 
   if (data.startsWith('cb:menu:')) {
     const section = data.split(':')[2];
     await answerCb(token, cbQuery.id);
+    if (section === 'wallets') {
+      return sendWalletsControlPanel({ token, chatId, userId });
+    }
     if (section === 'upgrade') {
       const [sub, solPrice] = await Promise.all([getSubscription(userId), fetchSolPriceUsd()]);
       const card = buildUpgradeMenuCard(sub, solPrice);
@@ -393,44 +477,29 @@ export async function handleMessage(token, message) {
     return sendHtml(token, chatId, res.msg);
   }
 
+  // /stop or /mute — Instant kill switch for all alerts
+  if (cmdRaw === '/stop' || cmdRaw === '/mute' || cmdRaw === '/pause') {
+    await redisCmd('SET', `alerts:paused:${chatId}`, '1');
+    return sendWalletsControlPanel({ token, chatId, userId });
+  }
+
+  // /resume or /unmute
+  if (cmdRaw === '/resume' || cmdRaw === '/unmute') {
+    await redisCmd('DEL', `alerts:paused:${chatId}`);
+    return sendWalletsControlPanel({ token, chatId, userId });
+  }
+
   // /untrack <wallet>
   if (cmdRaw === '/untrack') {
     const match = argRest.match(BASE58_ADDR_RE);
     if (!match) return sendHtml(token, chatId, `Usage: <code>/untrack &lt;SOL_wallet&gt;</code>`);
-    const wallet = match[1];
-    await Promise.all([
-      redisCmd('HDEL', `cfg:w:${chatId}`, wallet),
-      redisCmd('SREM', `subs:w:${wallet}`, String(chatId))
-    ]);
-    invalidateCache(`cfg:w:${chatId}`);
-    invalidateCache(`subs:w:${wallet}`);
-    const remaining = Number(await redisCmd('SCARD', `subs:w:${wallet}`)) || 0;
-    if (remaining === 0) {
-      await redisCmd('SREM', 'wh:smart', wallet);
-      invalidateCache('wh:smart');
-      await syncWebhookAddresses('smart').catch(() => {});
-    }
-    return sendHtml(token, chatId, `✅ Stopped tracking <code>${wallet}</code>.`);
+    await untrackWallet({ chatId, wallet: match[1] });
+    return sendWalletsControlPanel({ token, chatId, userId });
   }
 
   // /wallets
   if (cmdRaw === '/wallets') {
-    const [wallets, sub] = await Promise.all([getHash(`cfg:w:${chatId}`), getSubscription(userId)]);
-    const entries = Object.entries(wallets);
-    if (entries.length === 0) {
-      return sendHtml(
-        token,
-        chatId,
-        `🎯 <b>No smart wallets tracked yet.</b>\n\nTap below to import our curated Starter Pack or run <code>/track &lt;wallet&gt; [Label]</code>.`,
-        { inline_keyboard: [[{ text: '🎯 Import Smart Wallets', callback_data: 'cb:starter' }]] }
-      );
-    }
-    const list = entries.map(([w, lbl], i) => `${i + 1}. <b>${escapeHtml(lbl)}</b> — <code>${shortAddr(w)}</code>`).join('\n');
-    return sendHtml(
-      token,
-      chatId,
-      `🎯 <b>TRACKED SMART WALLETS</b> (<code>${entries.length}/${sub.maxWallets}</code>)\n\n<blockquote>${list}</blockquote>\n\nRemove with <code>/untrack &lt;wallet&gt;</code>.`
-    );
+    return sendWalletsControlPanel({ token, chatId, userId });
   }
 
   // /starter
