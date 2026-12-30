@@ -99,6 +99,8 @@ export async function auditSolanaWallet(address) {
   let emptyLamports = 0;
   let excessRentCount = 0;
   let excessRentLamports = 0;
+  let wsolCount = 0;
+  let wsolLamports = 0;
   const approvals = [];
 
   for (const item of allAccounts) {
@@ -111,7 +113,10 @@ export async function auditSolanaWallet(address) {
     const lamports = Number(item?.account?.lamports || minRent165);
     const space = Number(item?.account?.space || item?.account?.data?.space || 165);
 
-    if (amountStr === '0' && state !== 'frozen' && !isNative) {
+    if (isNative && state !== 'frozen' && lamports > 0) {
+      wsolCount += 1;
+      wsolLamports += lamports;
+    } else if (amountStr === '0' && state !== 'frozen' && !isNative) {
       emptyCount += 1;
       emptyLamports += lamports;
     } else if (amountStr !== '0' && state !== 'frozen' && !isNative && space === 165 && (lamports - minRent165) >= 10000) {
@@ -131,9 +136,10 @@ export async function auditSolanaWallet(address) {
   }
 
   const feePct = getFeePercent();
-  const totalReclaimLamports = emptyLamports + excessRentLamports;
+  const feeableLamports = emptyLamports + excessRentLamports;
+  const totalReclaimLamports = feeableLamports + wsolLamports;
   const grossSol = totalReclaimLamports / 1e9;
-  const netSol = grossSol * (1 - feePct / 100);
+  const netSol = (wsolLamports / 1e9) + (feeableLamports / 1e9) * (1 - feePct / 100);
   const netUsd = netSol * solPriceUsd;
 
   return {
@@ -143,12 +149,14 @@ export async function auditSolanaWallet(address) {
     emptyCount,
     excessRentCount,
     excessRentSol: excessRentLamports / 1e9,
+    wsolCount,
+    wsolSol: wsolLamports / 1e9,
     grossSol,
     netSol,
     netUsd,
     solPriceUsd,
     feePct,
-    isGaslessEligible: solBalance < 0.00001 && (emptyCount > 0 || excessRentCount > 0),
+    isGaslessEligible: solBalance < 0.00001 && (emptyCount > 0 || excessRentCount > 0 || wsolCount > 0),
     approvals
   };
 }
@@ -270,13 +278,16 @@ export function formatAuditReport(audit, mode = 'full') {
     ``
   ];
 
-  const hasReclaimable = audit.emptyCount > 0 || (audit.excessRentCount || 0) > 0;
+  const hasReclaimable = audit.emptyCount > 0 || (audit.excessRentCount || 0) > 0 || (audit.wsolCount || 0) > 0;
   if (hasReclaimable) {
     if (audit.emptyCount > 0) {
       lines.push(`📦 <b>Empty Token Accounts:</b> <code>${audit.emptyCount}</code> <i>(of ${audit.totalTokenAccounts} scanned)</i>`);
     }
     if ((audit.excessRentCount || 0) > 0) {
       lines.push(`💧 <b>Excess Rent Refunds:</b> <code>${audit.excessRentCount}</code> active ${audit.excessRentCount === 1 ? 'account' : 'accounts'} <i>(keeps tokens safe)</i>`);
+    }
+    if ((audit.wsolCount || 0) > 0) {
+      lines.push(`🟡 <b>Stuck Wrapped SOL (wSOL):</b> <code>+${(audit.wsolSol || 0).toFixed(4)} SOL</code> <i>(0% fee unwrap)</i>`);
     }
     lines.push(`💎 <b>Net Reclaimable SOL:</b> <code>+${audit.netSol.toFixed(4)} SOL</code> <i>(~$${audit.netUsd.toFixed(2)} USD)</i>`);
     if (audit.isGaslessEligible) {

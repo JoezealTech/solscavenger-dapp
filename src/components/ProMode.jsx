@@ -78,16 +78,21 @@ export default function ProMode({
   const selectedCurrentItems = activeList.filter(item => selectedIds.has(item.id));
   const isAllSelected = filteredItems.length > 0 && filteredItems.every(i => selectedIds.has(i.id));
 
-  // Calculation Engine
+  // Calculation Engine (0% protocol fee on Stuck wSOL unwrap, Native Stake withdrawal, and cNFT burns)
   const totalSelectedLamports = proTab === 'cnfts'
     ? 0
-    : selectedCurrentItems.reduce((sum, i) => sum + (i.lamports !== undefined && i.lamports !== null ? i.lamports : 2039280), 0);
+    : selectedCurrentItems.reduce((sum, i) => sum + (i.lamports !== undefined && i.lamports !== null ? i.lamports : 754475), 0);
+  const feeableSelectedLamports = proTab === 'cnfts'
+    ? 0
+    : selectedCurrentItems
+        .filter(i => !i.zeroFee && !i.isWsol && !i.isStake && !i.isJupiterOrder)
+        .reduce((sum, i) => sum + (i.lamports !== undefined && i.lamports !== null ? i.lamports : 754475), 0);
   const totalGrossSol = totalSelectedLamports / 1e9;
   const parsedFeePct = Number(feePercent);
   const feePct = proTab === 'cnfts'
     ? 0
     : (Number.isFinite(parsedFeePct) ? parsedFeePct : 20);
-  const totalFeeLamports = Math.floor(totalSelectedLamports * (feePct / 100));
+  const totalFeeLamports = Math.floor(feeableSelectedLamports * (feePct / 100));
   const totalFeeSol = totalFeeLamports / 1e9;
   const totalNetLamports = totalSelectedLamports - totalFeeLamports;
   const totalNetSol = totalNetLamports / 1e9;
@@ -409,6 +414,52 @@ export default function ProMode({
             </div>
           )}
 
+          {/* Hidden SOL Hunter Callout (Stuck wSOL, Deactivated Stake, Jupiter Limit/DCA) */}
+          {proTab === 'accounts' && accounts.some(a => a.isWsol || a.isStake || a.isJupiterOrder) && (() => {
+            const wsolItems = accounts.filter(a => a.isWsol);
+            const stakeItems = accounts.filter(a => a.isStake);
+            const jupItems = accounts.filter(a => a.isJupiterOrder);
+            const directSol = [...wsolItems, ...stakeItems].reduce((s, a) => s + (a.solRent || 0), 0);
+            return (
+              <div style={{
+                marginBottom: '0.85rem',
+                padding: '0.85rem 1rem',
+                borderRadius: '4px',
+                border: '1px solid rgba(251, 191, 36, 0.5)',
+                background: 'rgba(120, 53, 15, 0.28)',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '10px',
+              }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2" style={{ flexShrink: 0, marginTop: '2px' }}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="font-header" style={{ fontSize: '9px', color: '#fbbf24', marginBottom: '4px', letterSpacing: '0.04em' }}>
+                    HIDDEN SOL HUNTER DETECTED (0% PROTOCOL FEE ON PRINCIPAL)
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#fde68a', lineHeight: '1.6' }}>
+                    {wsolItems.length > 0 && <span>Found <strong style={{ color: '#fbbf24' }}>{wsolItems.length} stuck wSOL {wsolItems.length === 1 ? 'account' : 'accounts'}</strong> (1-click unwrap to native SOL, 0% fee). </span>}
+                    {stakeItems.length > 0 && <span>Found <strong style={{ color: '#d8b4fe' }}>{stakeItems.length} idle/deactivated native Stake {stakeItems.length === 1 ? 'account' : 'accounts'}</strong> (1-click withdraw, 0% fee). </span>}
+                    {jupItems.length > 0 && (
+                      <span>
+                        Found <strong style={{ color: '#7dd3fc' }}>{jupItems.length} open Jupiter Limit/DCA {jupItems.length === 1 ? 'order' : 'orders'}</strong> —{' '}
+                        <a href={jupItems[0].manageUrl || 'https://jup.ag/limit'} target="_blank" rel="noopener noreferrer" style={{ color: '#7dd3fc', textDecoration: 'underline' }}>
+                          close on jup.ag
+                        </a>{' '}
+                        to recover locked deposits.
+                      </span>
+                    )}
+                  </div>
+                </div>
+                {directSol > 0 && (
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div className="font-header" style={{ fontSize: '13px', color: '#fbbf24' }}>+{directSol.toFixed(4)} SOL</div>
+                    <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)' }}>0% fee</div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Excess Rent Refund Callout (2026 Solana Rent Reduction — WithdrawExcessLamports) */}
           {proTab === 'accounts' && accounts.some(a => a.isExcessRent) && (() => {
             const excessItems = accounts.filter(a => a.isExcessRent);
@@ -522,7 +573,67 @@ export default function ProMode({
                   >
                     {/* Big Circular Avatar with MARKED FOR BURN Overlay */}
                     <div className="si-circle-avatar-wrap">
-                      {item.isExcessRent ? (
+                      {item.isWsol ? (
+                        <div className="si-circle-avatar-dex font-header" style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '100%',
+                          height: '100%',
+                          background: '#451a03',
+                          border: '2px solid #fbbf24',
+                          borderRadius: '50%',
+                          color: '#fde68a',
+                          fontSize: '9px',
+                          fontWeight: 'bold',
+                          textAlign: 'center',
+                          lineHeight: '1.2'
+                        }}>
+                          <span style={{ fontSize: '11px' }}>wSOL</span>
+                          <span>UNWRAP</span>
+                        </div>
+                      ) : item.isStake ? (
+                        <div className="si-circle-avatar-dex font-header" style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '100%',
+                          height: '100%',
+                          background: '#2e1065',
+                          border: '2px solid #c084fc',
+                          borderRadius: '50%',
+                          color: '#e9d5ff',
+                          fontSize: '9px',
+                          fontWeight: 'bold',
+                          textAlign: 'center',
+                          lineHeight: '1.2'
+                        }}>
+                          <span style={{ fontSize: '11px' }}>STAKE</span>
+                          <span>0% FEE</span>
+                        </div>
+                      ) : item.isJupiterOrder ? (
+                        <div className="si-circle-avatar-dex font-header" style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '100%',
+                          height: '100%',
+                          background: '#0c4a6e',
+                          border: '2px solid #7dd3fc',
+                          borderRadius: '50%',
+                          color: '#bae6fd',
+                          fontSize: '9px',
+                          fontWeight: 'bold',
+                          textAlign: 'center',
+                          lineHeight: '1.2'
+                        }}>
+                          <span style={{ fontSize: '11px' }}>JUP</span>
+                          <span>ORDER</span>
+                        </div>
+                      ) : item.isExcessRent ? (
                         <div className="si-circle-avatar-dex font-header" style={{
                           display: 'flex',
                           flexDirection: 'column',
@@ -636,7 +747,7 @@ export default function ProMode({
                       {/* Pixel Art "FAILED TO LOAD" Fallback */}
                       <div
                         className="si-circle-avatar-fallback font-header"
-                        style={{ display: (item.logoURI || item.isExcessRent || item.isSerum || item.type === 'domain' || proTab === 'lp' || proTab === 'unknown') ? 'none' : 'flex' }}
+                        style={{ display: (item.logoURI || item.isWsol || item.isStake || item.isJupiterOrder || item.isExcessRent || item.isSerum || item.type === 'domain' || proTab === 'lp' || proTab === 'unknown') ? 'none' : 'flex' }}
                       >
                         <div className="si-fallback-line">METADATA</div>
                         <div className="si-fallback-line">FAILED</div>
@@ -696,6 +807,12 @@ export default function ProMode({
                           ? `${formatBalance(item.amount, item.decimals, item.uiAmount)} LP SHARES`
                           : proTab === 'unknown'
                           ? `${formatBalance(item.amount, item.decimals, item.uiAmount)} UNPARSED`
+                          : item.isWsol
+                          ? 'UNWRAPS TO SOL · 0% FEE'
+                          : item.isStake
+                          ? 'WITHDRAW SOL · 0% FEE'
+                          : item.isJupiterOrder
+                          ? 'CLOSE ON JUP.AG'
                           : item.isExcessRent
                           ? 'KEEPS TOKENS SAFE'
                           : item.isSerum

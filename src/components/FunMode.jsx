@@ -19,6 +19,7 @@ export default function FunMode({
   onAuditAddressChange,
   onRunAudit,
   onConnectWallet,
+  onOpenMultiWallet,
 }) {
   const { walletConnected, activeWalletId, publicKey, openModal } = useWallet();
   const isWatchOnly = walletConnected && activeWalletId === 'watch-only';
@@ -30,19 +31,24 @@ export default function FunMode({
   const [lastAuditTime, setLastAuditTime] = useState(0);
   const [auditValidationError, setAuditValidationError] = useState('');
 
-  const claimableAccounts = accounts.filter(a => !a.hasOpenOrders);
+  const claimableAccounts = accounts.filter(a => !a.hasOpenOrders && !a.isJupiterOrder && !a.requiresExternalAction);
   const excessRentCount = claimableAccounts.filter(a => a.isExcessRent || a.type === 'excess_rent').length;
+  const wsolCount = claimableAccounts.filter(a => a.isWsol || a.type === 'wsol').length;
+  const stakeCount = claimableAccounts.filter(a => a.isStake || a.type === 'stake').length;
   const dexCount = claimableAccounts.filter(a => a.isSerum || a.type === 'serum').length;
-  const emptyAccountCount = claimableAccounts.length - excessRentCount - dexCount;
+  const emptyAccountCount = claimableAccounts.length - excessRentCount - wsolCount - stakeCount - dexCount;
 
   const totalReclaimableSol = claimableAccounts.length > 0
     ? claimableAccounts.reduce((sum, a) => sum + (a.lamports || 754475), 0) / 1e9
     : 0;
+  const feeableReclaimableSol = claimableAccounts
+    .filter(a => !a.zeroFee && !a.isWsol && !a.isStake)
+    .reduce((sum, a) => sum + (a.lamports || 754475), 0) / 1e9;
 
   const parsedFeePct = Number(feePercent);
   const effectiveFeePct = Number.isFinite(parsedFeePct) ? Math.max(0, Math.min(50, parsedFeePct)) : 20;
-  const userNetSol = totalReclaimableSol * (1 - effectiveFeePct / 100);
-  const protocolFeeSol = totalReclaimableSol * (effectiveFeePct / 100);
+  const protocolFeeSol = feeableReclaimableSol * (effectiveFeePct / 100);
+  const userNetSol = Math.max(0, totalReclaimableSol - protocolFeeSol);
   const currentSolPrice = solPriceUsd || 145;
   const totalUsd = userNetSol * currentSolPrice;
   const auditNetSol = auditResult ? auditResult.sol * (1 - effectiveFeePct / 100) : 0;
@@ -119,14 +125,25 @@ export default function FunMode({
             <span style={{ color: '#94E448', fontWeight: 700, letterSpacing: '0.05em' }}>
               READ-ONLY SCANNER · NO WALLET CONNECT
             </span>
-            <a
-              href="https://github.com/JoezealTech/solscavenger-dapp"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: 'rgba(255, 255, 255, 0.72)', textDecoration: 'underline', fontWeight: 500 }}
-            >
-              Open-Source on GitHub
-            </a>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              {onOpenMultiWallet && (
+                <button
+                  type="button"
+                  onClick={() => { sound.playTick(); onOpenMultiWallet(); }}
+                  style={{ background: 'none', border: 'none', padding: 0, color: '#38bdf8', textDecoration: 'underline', fontWeight: 600, cursor: 'pointer', fontSize: '11.5px' }}
+                >
+                  Scan up to 20 Wallets
+                </button>
+              )}
+              <a
+                href="https://github.com/JoezealTech/solscavenger-dapp"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'rgba(255, 255, 255, 0.72)', textDecoration: 'underline', fontWeight: 500 }}
+              >
+                Open-Source on GitHub
+              </a>
+            </div>
           </div>
 
           <form onSubmit={handleAuditSubmit} style={{ display: 'flex', gap: '8px', position: 'relative' }}>
@@ -368,6 +385,8 @@ export default function FunMode({
                   ? `${[
                       emptyAccountCount > 0 ? `${emptyAccountCount} empty ${emptyAccountCount === 1 ? 'account' : 'accounts'}` : '',
                       excessRentCount > 0 ? `${excessRentCount} excess rent ${excessRentCount === 1 ? 'refund' : 'refunds'}` : '',
+                      wsolCount > 0 ? `${wsolCount} stuck wSOL` : '',
+                      stakeCount > 0 ? `${stakeCount} idle stake` : '',
                       dexCount > 0 ? `${dexCount} DEX ${dexCount === 1 ? 'order' : 'orders'}` : ''
                     ].filter(Boolean).join(' + ')} • ~$${totalUsd.toFixed(2)} USD net`
                   : 'No reclaimable rent found'}
@@ -430,7 +449,15 @@ export default function FunMode({
                   }}>
                     {claimableAccounts.map((acc, idx) => {
                       const keyStr = acc.pubkey?.toBase58 ? acc.pubkey.toBase58() : String(acc.id || '');
-                      const tag = acc.isExcessRent ? 'RENT REFUND' : acc.isSerum ? (acc.canAutoSettle ? 'DEX AUTO-SETTLE' : 'DEX ORDER') : 'EMPTY';
+                      const tag = acc.isWsol
+                        ? 'STUCK wSOL · 0% FEE'
+                        : acc.isStake
+                        ? 'IDLE STAKE · 0% FEE'
+                        : acc.isExcessRent
+                        ? 'RENT REFUND'
+                        : acc.isSerum
+                        ? (acc.canAutoSettle ? 'DEX AUTO-SETTLE' : 'DEX ORDER')
+                        : 'EMPTY';
                       return (
                         <div key={acc.id || idx} style={{
                           display: 'flex',

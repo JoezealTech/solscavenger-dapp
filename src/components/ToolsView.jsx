@@ -9,6 +9,7 @@ import { useWallet } from '../context/WalletContext';
 import { sound } from '../sound';
 import { scanDustTokens, getJupiterSwapInstructions } from '../utils/dustSweeper';
 import { trackAdEvent } from '../utils/analytics';
+import MultiWalletScanner from './MultiWalletScanner';
 
 const TOKEN_PROGRAM_ID = new solanaWeb3.PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
 const TOKEN_2022_PROGRAM_ID = new solanaWeb3.PublicKey('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb');
@@ -43,6 +44,7 @@ export default function ToolsView({
   onLaunchBurner,
   onOpenRewards,
   onReScan,
+  onInspectWallet,
   tokens = [],
   onOpenDocs,
   solPriceUsd = 145,
@@ -585,6 +587,19 @@ export default function ToolsView({
           ALL TOOLS
         </button>
         <button
+          className={`si-btn-nav font-header ${activeTab === 'multi-wallet' ? 'active' : ''}`}
+          onClick={() => { sound.playTick(); setActiveTab('multi-wallet'); }}
+          style={{ position: 'relative' }}
+        >
+          MULTI-WALLET
+          <span style={{
+            position: 'absolute', top: '-6px', right: '-6px',
+            background: '#38bdf8', color: '#04121d',
+            fontSize: '7px', padding: '1px 4px', borderRadius: '3px',
+            fontFamily: 'var(--font-header)', lineHeight: '1.4', fontWeight: 800
+          }}>20X</span>
+        </button>
+        <button
           className={`si-btn-nav font-header ${activeTab === 'cleanser' ? 'active' : ''}`}
           onClick={() => { sound.playTick(); setActiveTab('cleanser'); }}
         >
@@ -679,6 +694,33 @@ export default function ToolsView({
                       PRO MODE
                     </button>
                   </div>
+                </div>
+              </div>
+
+              {/* Multi-Wallet Portfolio Scanner */}
+              <div
+                className="si-tool-item-row"
+                onClick={() => { sound.playTick(); setActiveTab('multi-wallet'); }}
+              >
+                <img
+                  src="/tools/Profile.png"
+                  alt="Multi-Wallet Scanner"
+                  className="si-tool-pixel-icon"
+                />
+                <div className="si-tool-info">
+                  <div className="si-tool-name-row">
+                    <span className="si-tool-name">multi-wallet hunter</span>
+                    <span className="si-tool-badge-pill" style={{ background: 'rgba(56,189,248,0.18)', color: '#7dd3fc' }}>UP TO 20 WALLETS</span>
+                  </div>
+                  <p className="si-tool-desc">
+                    Paste up to 20 Phantom, Trojan, BonkBot &amp; burner addresses at once (zero connect) to rank hidden rent, excess refunds, stuck wSOL, OpenBook DEX &amp; idle stake.
+                  </p>
+                  <button
+                    className="si-tool-action-btn"
+                    onClick={(e) => { e.stopPropagation(); sound.playTick(); setActiveTab('multi-wallet'); }}
+                  >
+                    SCAN PORTFOLIO
+                  </button>
                 </div>
               </div>
 
@@ -1783,6 +1825,14 @@ export default function ToolsView({
             Illiquid tokens with no Jupiter route are automatically skipped. Standard Solana network fees apply per swap transaction.
           </p>
         </div>
+      )}
+
+      {/* MULTI-WALLET PORTFOLIO SCANNER (UP TO 20 WALLETS READ-ONLY) */}
+      {activeTab === 'multi-wallet' && (
+        <MultiWalletScanner
+          solPriceUsd={solPriceUsd}
+          onInspectWallet={onInspectWallet}
+        />
       )}
     </div>
   );

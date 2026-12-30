@@ -27,6 +27,10 @@ import {
   createCloseOpenBookV2Ix,
   buildSerumAutoSettleAndCloseIxs
 } from './utils/dexAccounts';
+import {
+  fetchHiddenStakeAndJupiterAccounts,
+  createWithdrawStakeIx
+} from './utils/hiddenSol';
 import { getSnsDomainsForOwner } from '@bonfida/spl-name-service';
 import { getSponsorInfo, relaySponsoredTransaction } from './utils/gaslessSponsor';
 
@@ -212,7 +216,7 @@ function readInitialRouteFromUrl() {
     }
 
     const validNavs = new Set(['reclaim', 'tools', 'rewards', 'docs']);
-    const validTools = new Set(['all', 'cleanser', 'revoke', 'tax', 'mass-send', 'swap', 'bots', 'dust']);
+    const validTools = new Set(['all', 'multi-wallet', 'cleanser', 'revoke', 'tax', 'mass-send', 'swap', 'bots', 'dust']);
     const validModes = new Set(['fun', 'pro', 'dev']);
 
     const nav = validNavs.has(rawNav) ? rawNav : (rawTool ? 'tools' : rawDoc ? 'docs' : 'reclaim');
@@ -392,7 +396,10 @@ export default function App() {
           try { mintStr = new solanaWeb3.PublicKey(data.slice(0, 32)).toBase58(); } catch {}
         }
         const acctLamports = acct.account?.lamports || RENT;
-        if (amount === 0n) {
+        if (mintStr === WSOL_MINT_STR && acctLamports > 0) {
+          emptyCount++;
+          totalLamports += acctLamports;
+        } else if (amount === 0n) {
           emptyCount++;
           totalLamports += acctLamports;
         } else if (dataLen === 165 && mintStr !== WSOL_MINT_STR && (acctLamports - RENT) >= 10000) {
@@ -577,6 +584,27 @@ export default function App() {
 
           if (isFrozen) continue;
 
+          // Detect Stuck Wrapped SOL (wSOL) accounts — CloseAccount atomically unwraps 100% of wSOL + rent (0% fee)
+          if (isNative && lamports > 0) {
+            if (!closeAuth || closeAuth === publicKey.toBase58()) {
+              emptyFound.push({
+                id: pubkey.toBase58(),
+                pubkey: pubkey,
+                accountPubkey: pubkey,
+                mint: mintStr || WSOL_MINT_ADDR,
+                type: 'wsol',
+                isWsol: true,
+                zeroFee: true,
+                name: 'Stuck Wrapped SOL (wSOL)',
+                program: progLabel,
+                programId: progId,
+                lamports,
+                solRent
+              });
+            }
+            continue;
+          }
+
           // Detect 2026 Excess Rent Refund on active non-native token accounts (WithdrawExcessLamports, Opcode 38)
           const isZeroBal = rawAmount === '0' || BigInt(rawAmount) === 0n;
           if (!isZeroBal && !isNative) {
@@ -741,6 +769,41 @@ export default function App() {
           }
         } catch (dexErr) {
           console.warn('DEX background scan:', dexErr.message);
+        }
+
+        // A2. Hidden SOL Hunter: Idle/Deactivated Native Stake + Jupiter Limit Order / DCA Accounts
+        try {
+          const hiddenRes = await withTimeout(
+            fetchHiddenStakeAndJupiterAccounts(connection, publicKey).catch(() => ({ stakeAccounts: [], jupiterAccounts: [] })),
+            4500,
+            { stakeAccounts: [], jupiterAccounts: [] }
+          );
+          if (sessionId === scanSessionIdRef.current) {
+            const incomingHidden = [
+              ...(hiddenRes?.stakeAccounts || []),
+              ...(hiddenRes?.jupiterAccounts || [])
+            ].filter(a => !recentlyProcessedIds.current.has(a.id));
+
+            if (incomingHidden.length > 0) {
+              setAccounts(prev => {
+                const existingIds = new Set(prev.map(x => x.id));
+                const additions = incomingHidden.filter(x => !existingIds.has(x.id));
+                return additions.length > 0 ? [...prev, ...additions] : prev;
+              });
+              const autoSelectStakeIds = (hiddenRes?.stakeAccounts || [])
+                .filter(a => !recentlyProcessedIds.current.has(a.id))
+                .map(a => a.id);
+              if (autoSelectStakeIds.length > 0) {
+                setSelectedIds(prev => {
+                  const next = new Set(prev);
+                  autoSelectStakeIds.forEach(id => next.add(id));
+                  return next;
+                });
+              }
+            }
+          }
+        } catch (hiddenErr) {
+          console.warn('Hidden SOL (Stake/Jupiter) background scan:', hiddenErr.message);
         }
 
         // B. DAS API Query (cNFTs & Rich Metadata)
@@ -1073,10 +1136,14 @@ export default function App() {
     setExecProgress(0);
     setTxLogs([]);
 
-    // Order items so Excess Rent Refund & empty CloseAccount execute FIRST in the same tx
+    // Order items so Excess Rent Refund, Stuck wSOL, Idle Stake & empty CloseAccount execute FIRST in the same tx
     // (this lets low-SOL wallets self-fund temporary ATAs required for Serum/OpenBook auto-settle!)
     const sortedTargets = [...targetsToClaim].sort((a, b) => {
-      const rank = (x) => (x.isExcessRent || x.type === 'excess_rent' ? 0 : (x.isSerum || x.type === 'serum' ? 2 : 1));
+      const rank = (x) => (
+        x.isExcessRent || x.type === 'excess_rent' || x.isWsol || x.type === 'wsol' || x.isStake || x.type === 'stake'
+          ? 0
+          : (x.isSerum || x.type === 'serum' ? 2 : 1)
+      );
       return rank(a) - rank(b);
     });
 
@@ -1127,6 +1194,38 @@ export default function App() {
         for (const item of batch) {
           try {
             const pk = ensurePk(item.accountPubkey || item.pubkey || item.id);
+            if (item.type === 'jupiter_order' || item.isJupiterOrder || item.requiresExternalAction) {
+              setTxLogs(prev => [...prev, {
+                type: 'warning',
+                message: `Skipped ${item.program || 'Jupiter Order'} (${pk.toBase58().slice(0, 8)}...) — cancel or close directly on jup.ag.`
+              }]);
+              continue;
+            }
+
+            if (item.type === 'stake' || item.isStake) {
+              const acctInfo = await connection.getAccountInfo(pk, 'confirmed');
+              if (!acctInfo || (acctInfo.lamports || 0) <= 5000) continue;
+              verifiedBatch.push({
+                ...item,
+                pubkey: pk,
+                zeroFee: true,
+                lamports: acctInfo.lamports
+              });
+              continue;
+            }
+
+            if (item.type === 'wsol' || item.isWsol) {
+              const acctInfo = await connection.getAccountInfo(pk, 'confirmed');
+              if (!acctInfo || (acctInfo.lamports || 0) <= 0) continue;
+              verifiedBatch.push({
+                ...item,
+                pubkey: pk,
+                zeroFee: true,
+                lamports: acctInfo.lamports
+              });
+              continue;
+            }
+
             if (item.type === 'excess_rent' || item.isExcessRent) {
               const acctInfo = await connection.getAccountInfo(pk, 'confirmed');
               if (!acctInfo) continue;
@@ -1209,11 +1308,28 @@ export default function App() {
         let tx = new solanaWeb3.Transaction();
 
         let batchRent = 0;
+        let feeableRent = 0;
         let ataCreationCost = 0;
         for (const item of verifiedBatch) {
           const itemLamports = item.lamports || (item.isSerum ? 23357760 : 754475);
           batchRent += itemLamports;
-          if (item.type === 'excess_rent' || item.isExcessRent) {
+          if (!item.zeroFee && !item.isWsol && !item.isStake) {
+            feeableRent += itemLamports;
+          }
+          if (item.type === 'stake' || item.isStake) {
+            tx.add(createWithdrawStakeIx(
+              item.accountPubkey || item.pubkey,
+              userPubkey,
+              itemLamports
+            ));
+          } else if (item.type === 'wsol' || item.isWsol) {
+            tx.add(createCloseAccountIx(
+              item.accountPubkey || item.pubkey,
+              userPubkey,
+              userPubkey,
+              item.programId
+            ));
+          } else if (item.type === 'excess_rent' || item.isExcessRent) {
             tx.add(createWithdrawExcessLamportsIx(
               item.accountPubkey || item.pubkey,
               userPubkey,
@@ -1258,8 +1374,8 @@ export default function App() {
         const claimReimburseLamports = Math.max(sponsorInfo?.reimbursementLamports || 10000, 12000);
         const gasEstimate = useGaslessForThisBatch ? claimReimburseLamports : 5000;
 
-        // Protocol service fee (e.g. 20% of net recovered rent after ATA setup & gas)
-        const netRentBase = Math.max(0, batchRent - ataCreationCost - gasEstimate);
+        // Protocol service fee (20% ONLY on feeable rent — 0% fee on wSOL unwrap & Native Stake principal!)
+        const netRentBase = Math.max(0, feeableRent - ataCreationCost - gasEstimate);
         const feeLamports = Math.floor(netRentBase * (feePct / 100));
         const applyProtocolFee = Boolean(
           feeWalletPubkey &&
@@ -2015,6 +2131,13 @@ export default function App() {
             }}
             onOpenRewards={() => setCurrentNav('rewards')}
             onReScan={scanWallet}
+            onInspectWallet={(addr) => {
+              try {
+                if (connectReadOnlyAddress) connectReadOnlyAddress(addr);
+                setCurrentNav('reclaim');
+                setCurrentMode('fun');
+              } catch {}
+            }}
             tokens={tokenAccounts}
             solPriceUsd={solPriceUsd}
             onOpenDocs={handleOpenDocs}
@@ -2035,6 +2158,10 @@ export default function App() {
             onAuditAddressChange={setAuditAddress}
             onRunAudit={runQuickAudit}
             onConnectWallet={openModal}
+            onOpenMultiWallet={() => {
+              setCurrentNav('tools');
+              setToolsTab('multi-wallet');
+            }}
             onSwitchToPro={() => {
               setCurrentNav('reclaim');
               setCurrentMode('pro');
