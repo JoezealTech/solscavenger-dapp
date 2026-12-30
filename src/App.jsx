@@ -21,7 +21,12 @@ import SuccessOverlay from './components/SuccessOverlay';
 import ShareCardModal from './components/ShareCardModal';
 import Footer from './components/Footer';
 import { fetchTokenMetadata, fetchDasAssets } from './utils/tokenMetadata';
-import { fetchDexOpenOrdersAccounts, createCloseSerumOpenOrdersIx, createCloseOpenBookV2Ix } from './utils/dexAccounts';
+import {
+  fetchDexOpenOrdersAccounts,
+  createCloseSerumOpenOrdersIx,
+  createCloseOpenBookV2Ix,
+  buildSerumAutoSettleAndCloseIxs
+} from './utils/dexAccounts';
 import { getSnsDomainsForOwner } from '@bonfida/spl-name-service';
 import { getSponsorInfo, relaySponsoredTransaction } from './utils/gaslessSponsor';
 
@@ -51,6 +56,26 @@ function createCloseAccountIx(accountPubkey, destinationPubkey, ownerPubkey, pro
     ],
     programId: prog,
     data: new Uint8Array([9]) // Opcode 9 = CloseAccount in both SPL Token and Token-2022
+  });
+}
+
+// Official WithdrawExcessLamports instruction builder (Opcode 38 in SPL Token & Token-2022)
+// Reclaims excess rent SOL from active token accounts after Solana rent reductions WITHOUT closing or touching tokens.
+function createWithdrawExcessLamportsIx(accountPubkey, destinationPubkey, ownerPubkey, programId) {
+  const acc = ensurePk(accountPubkey);
+  const dest = ensurePk(destinationPubkey);
+  const owner = ensurePk(ownerPubkey);
+  const isToken2022 = programId?.equals?.(TOKEN_2022_PROGRAM_ID) || String(programId).includes('Tokenz');
+  const prog = isToken2022 ? TOKEN_2022_PROGRAM_ID : TOKEN_PROGRAM_ID;
+
+  return new solanaWeb3.TransactionInstruction({
+    keys: [
+      { pubkey: acc, isSigner: false, isWritable: true },
+      { pubkey: dest, isSigner: false, isWritable: true },
+      { pubkey: owner, isSigner: true, isWritable: false }
+    ],
+    programId: prog,
+    data: new Uint8Array([38]) // Opcode 38 = WithdrawExcessLamports
   });
 }
 
@@ -339,28 +364,40 @@ export default function App() {
       const TOKEN_PROGRAM = new solanaWeb3.PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
       const TOKEN_2022 = new solanaWeb3.PublicKey('TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb');
 
-      const [spl, t22] = await Promise.all([
+      const [spl, t22, minSplRent] = await Promise.all([
         conn.getTokenAccountsByOwner(pk, { programId: TOKEN_PROGRAM }).catch(() => ({ value: [] })),
         conn.getTokenAccountsByOwner(pk, { programId: TOKEN_2022 }).catch(() => ({ value: [] })),
+        conn.getMinimumBalanceForRentExemption(165).catch(() => 754475)
       ]);
 
       let emptyCount = 0;
       let totalLamports = 0;
-      const RENT = 2039280; // ~0.00203928 SOL standard rent
+      const RENT = minSplRent || 754475;
+      const WSOL_MINT_STR = 'So11111111111111111111111111111111111111112';
 
       for (const acct of [...(spl.value || []), ...(t22.value || [])]) {
-        // Check balance via raw account data (first 8 bytes of token account = amount as u64 LE)
+        // Check balance via raw account data (offset 64 = amount as u64 LE)
         const data = acct.account?.data;
         let amount = 0n;
+        let dataLen = 165;
+        let mintStr = '';
         if (Buffer.isBuffer(data) && data.length >= 72) {
           amount = data.readBigUInt64LE(64);
+          dataLen = data.length;
+          try { mintStr = new solanaWeb3.PublicKey(data.slice(0, 32)).toBase58(); } catch {}
         } else if (data instanceof Uint8Array && data.length >= 72) {
           const view = new DataView(data.buffer, data.byteOffset);
           amount = view.getBigUint64(64, true);
+          dataLen = data.length;
+          try { mintStr = new solanaWeb3.PublicKey(data.slice(0, 32)).toBase58(); } catch {}
         }
+        const acctLamports = acct.account?.lamports || RENT;
         if (amount === 0n) {
           emptyCount++;
-          totalLamports += acct.account?.lamports || RENT;
+          totalLamports += acctLamports;
+        } else if (dataLen === 165 && mintStr !== WSOL_MINT_STR && (acctLamports - RENT) >= 10000) {
+          emptyCount++;
+          totalLamports += (acctLamports - RENT);
         }
       }
 
@@ -454,10 +491,11 @@ export default function App() {
         return { type: 'raw', value: [], failed: true };
       };
 
-      // STAGE 1: Fast SPL and Token-2022 scan
-      const [splRes, t22Res] = await Promise.all([
+      // STAGE 1: Fast SPL, Token-2022, and dynamic Solana 2026 rent-exempt floor scan
+      const [splRes, t22Res, minSplRent] = await Promise.all([
         fetchAccounts(TOKEN_PROGRAM_ID, 'SPL Token Program'),
-        fetchAccounts(TOKEN_2022_PROGRAM_ID, 'Token-2022 Program')
+        fetchAccounts(TOKEN_2022_PROGRAM_ID, 'Token-2022 Program'),
+        withTimeout(connection.getMinimumBalanceForRentExemption(165).catch(() => 754475), 3500, 754475)
       ]);
 
       if (sessionId !== scanSessionIdRef.current) return;
@@ -472,18 +510,41 @@ export default function App() {
         return;
       }
 
+      const minRentBySpace = new Map([[165, minSplRent || 754475]]);
+      const extraSpaces = new Set();
+      for (const item of [...(splRes.value || []), ...(t22Res.value || [])]) {
+        const sp = Number(item?.account?.space || item?.account?.data?.space || (Buffer.isBuffer(item?.account?.data) ? item.account.data.length : 165));
+        if (sp > 165 && !minRentBySpace.has(sp)) extraSpaces.add(sp);
+      }
+      if (extraSpaces.size > 0) {
+        await Promise.all(
+          Array.from(extraSpaces).slice(0, 12).map(async (sp) => {
+            const mr = await withTimeout(connection.getMinimumBalanceForRentExemption(sp).catch(() => 0), 2500, 0);
+            if (mr > 0) minRentBySpace.set(sp, mr);
+          })
+        );
+      }
+
+      const WSOL_MINT_ADDR = 'So11111111111111111111111111111111111111112';
+
       const processTokenResult = (result, progLabel, progId) => {
         const items = result.value || [];
         for (const item of items) {
           const pubkey = item.pubkey;
-          const lamports = item.account.lamports || 2039280;
+          const lamports = item.account.lamports || minSplRent || 754475;
           const solRent = lamports / solanaWeb3.LAMPORTS_PER_SOL;
+          const space = Number(
+            item?.account?.space ||
+            item?.account?.data?.space ||
+            (Buffer.isBuffer(item?.account?.data) ? item.account.data.length : 165)
+          );
 
           let mintStr = '';
           let rawAmount = '0';
           let decimals = 0;
           let uiAmount = 0;
           let isFrozen = false;
+          let isNative = false;
           let closeAuth = null;
 
           if (result.type === 'parsed' && item.account.data?.parsed?.info) {
@@ -493,6 +554,7 @@ export default function App() {
             decimals = Number(info.tokenAmount?.decimals ?? 0);
             uiAmount = info.tokenAmount?.uiAmount ?? (Number(rawAmount) / Math.pow(10, decimals));
             isFrozen = info.state === 'frozen';
+            isNative = Boolean(info.isNative) || mintStr === WSOL_MINT_ADDR;
             closeAuth = info.closeAuthority;
           } else if (item.account.data) {
             try {
@@ -503,6 +565,7 @@ export default function App() {
               mintStr = decoded.mint.toBase58();
               rawAmount = decoded.amount.toString();
               isFrozen = decoded.state === 2; // 2 = Frozen
+              isNative = decoded.isNativeOption === 1 || mintStr === WSOL_MINT_ADDR;
               closeAuth = decoded.closeAuthorityOption === 1 ? decoded.closeAuthority.toBase58() : null;
               decimals = rawAmount === '1' ? 0 : 9;
               uiAmount = rawAmount === '0' ? 0 : rawAmount === '1' ? 1 : Number(rawAmount) / 1e9;
@@ -513,9 +576,34 @@ export default function App() {
           }
 
           if (isFrozen) continue;
+
+          // Detect 2026 Excess Rent Refund on active non-native token accounts (WithdrawExcessLamports, Opcode 38)
+          const isZeroBal = rawAmount === '0' || BigInt(rawAmount) === 0n;
+          if (!isZeroBal && !isNative) {
+            const minRequired = minRentBySpace.get(space);
+            if (minRequired && lamports - minRequired >= 10000) {
+              const excessLamports = lamports - minRequired;
+              emptyFound.push({
+                id: `excess:${pubkey.toBase58()}`,
+                pubkey: pubkey,
+                accountPubkey: pubkey,
+                mint: mintStr,
+                type: 'excess_rent',
+                isExcessRent: true,
+                name: 'Excess Rent Refund',
+                program: progLabel,
+                programId: progId,
+                space,
+                minRentLamports: minRequired,
+                lamports: excessLamports,
+                solRent: excessLamports / solanaWeb3.LAMPORTS_PER_SOL
+              });
+            }
+          }
+
           if (closeAuth && closeAuth !== publicKey.toBase58()) continue;
 
-          if (rawAmount === '0' || BigInt(rawAmount) === 0n) {
+          if (isZeroBal) {
             emptyFound.push({
               id: pubkey.toBase58(),
               pubkey: pubkey,
@@ -628,13 +716,28 @@ export default function App() {
                     solRent: dexAcct.solRent,
                     isClean: dexAcct.isClean,
                     hasUnsettled: dexAcct.hasUnsettled,
+                    hasOpenOrders: dexAcct.hasOpenOrders,
+                    canAutoSettle: dexAcct.canAutoSettle,
+                    baseTokenFree: dexAcct.baseTokenFree,
                     baseTokenTotal: dexAcct.baseTokenTotal,
+                    quoteTokenFree: dexAcct.quoteTokenFree,
                     quoteTokenTotal: dexAcct.quoteTokenTotal
                   });
                 }
               }
               return newDex.length > 0 ? [...prev, ...newDex] : prev;
             });
+            // Auto-select clean AND auto-settleable DEX accounts (never auto-select active open limit orders)
+            const autoSelectDexIds = dexAccounts
+              .filter(d => !d.hasOpenOrders && !recentlyProcessedIds.current.has(d.id))
+              .map(d => d.id);
+            if (autoSelectDexIds.length > 0) {
+              setSelectedIds(prev => {
+                const next = new Set(prev);
+                autoSelectDexIds.forEach(id => next.add(id));
+                return next;
+              });
+            }
           }
         } catch (dexErr) {
           console.warn('DEX background scan:', dexErr.message);
@@ -970,14 +1073,22 @@ export default function App() {
     setExecProgress(0);
     setTxLogs([]);
 
-    // Split into batches: safe limit of 6 for DEX accounts (4 keys each) or 10 for SPL accounts (Solana 1232-byte MTU)
-    const MAX_PER_TX = targetsToClaim.some(t => t.isSerum || t.type === 'serum') ? 6 : 10;
+    // Order items so Excess Rent Refund & empty CloseAccount execute FIRST in the same tx
+    // (this lets low-SOL wallets self-fund temporary ATAs required for Serum/OpenBook auto-settle!)
+    const sortedTargets = [...targetsToClaim].sort((a, b) => {
+      const rank = (x) => (x.isExcessRent || x.type === 'excess_rent' ? 0 : (x.isSerum || x.type === 'serum' ? 2 : 1));
+      return rank(a) - rank(b);
+    });
+
+    // Split into batches: safe limit of 4 if auto-settle DEX is present, 6 for clean DEX, or 10 for SPL
+    const hasAutoSettleDex = sortedTargets.some(t => (t.isSerum || t.type === 'serum') && t.canAutoSettle);
+    const MAX_PER_TX = hasAutoSettleDex ? 4 : sortedTargets.some(t => t.isSerum || t.type === 'serum') ? 6 : 10;
     const batches = [];
-    for (let i = 0; i < targetsToClaim.length; i += MAX_PER_TX) {
-      batches.push(targetsToClaim.slice(i, i + MAX_PER_TX));
+    for (let i = 0; i < sortedTargets.length; i += MAX_PER_TX) {
+      batches.push(sortedTargets.slice(i, i + MAX_PER_TX));
     }
 
-    const totalCount = targetsToClaim.length;
+    const totalCount = sortedTargets.length;
     const isSingleTx = batches.length === 1;
 
     setExecStatusText(isSingleTx
@@ -1015,7 +1126,24 @@ export default function App() {
         const verifiedBatch = [];
         for (const item of batch) {
           try {
-            const pk = ensurePk(item.pubkey || item.id);
+            const pk = ensurePk(item.accountPubkey || item.pubkey || item.id);
+            if (item.type === 'excess_rent' || item.isExcessRent) {
+              const acctInfo = await connection.getAccountInfo(pk, 'confirmed');
+              if (!acctInfo) continue;
+              const minReq = item.minRentLamports || await connection.getMinimumBalanceForRentExemption(acctInfo.data?.length || 165).catch(() => 754475);
+              const freshExcess = Math.max(0, (acctInfo.lamports || 0) - minReq);
+              if (freshExcess < 5000) {
+                console.warn(`Excess rent on ${pk.toBase58()} already withdrawn, skipping.`);
+                continue;
+              }
+              verifiedBatch.push({
+                ...item,
+                pubkey: pk,
+                lamports: freshExcess
+              });
+              continue;
+            }
+
             if (item.type === 'serum' || item.isSerum) {
               // For Serum / OpenBook DEX OpenOrders account
               const acctInfo = await connection.getAccountInfo(pk, 'confirmed');
@@ -1023,12 +1151,19 @@ export default function App() {
                 console.warn(`DEX account ${pk.toBase58()} not found on-chain — already closed, skipping.`);
                 continue;
               }
-              // Skip accounts with unsettled balances — the DEX program will reject the close instruction
-              if (item.hasUnsettled) {
-                console.warn(`DEX account ${pk.toBase58()} has unsettled balances — must settle on DEX first, skipping.`);
+              // Only skip if orders are actively locked on the orderbook (cannot auto-settle without CancelOrder)
+              if (item.hasOpenOrders) {
+                console.warn(`DEX account ${pk.toBase58()} has active open limit orders — cancel on DEX first, skipping.`);
                 setTxLogs(prev => [...prev, {
                   type: 'warning',
-                  message: `Skipped DEX account ${pk.toBase58().slice(0, 8)}...${pk.toBase58().slice(-8)} — has unsettled funds. Please settle on a Serum/OpenBook DEX first.`
+                  message: `Skipped DEX account ${pk.toBase58().slice(0, 8)}...${pk.toBase58().slice(-8)} — has active open orders on the book. Cancel open orders on DEX first.`
+                }]);
+                continue;
+              }
+              if (item.hasUnsettled && !item.canAutoSettle) {
+                setTxLogs(prev => [...prev, {
+                  type: 'warning',
+                  message: `Skipped DEX account ${pk.toBase58().slice(0, 8)}...${pk.toBase58().slice(-8)} — has unsettled funds. Please settle on DEX first.`
                 }]);
                 continue;
               }
@@ -1070,19 +1205,35 @@ export default function App() {
           throw new Error('All accounts in this batch are already closed or cannot be closed by this wallet.');
         }
 
-        // Build atomic CloseAccount transaction + transparent protocol fee transfer
+        // Build atomic reclaim transaction (Excess Rent Refund + CloseAccount + Auto-Settle DEX + protocol fee)
         let tx = new solanaWeb3.Transaction();
 
         let batchRent = 0;
+        let ataCreationCost = 0;
         for (const item of verifiedBatch) {
-          const itemLamports = item.lamports || (item.isSerum ? 23357760 : 2039280);
+          const itemLamports = item.lamports || (item.isSerum ? 23357760 : 754475);
           batchRent += itemLamports;
-          if (item.type === 'serum' || item.isSerum) {
+          if (item.type === 'excess_rent' || item.isExcessRent) {
+            tx.add(createWithdrawExcessLamportsIx(
+              item.accountPubkey || item.pubkey,
+              userPubkey,
+              userPubkey,
+              item.programId
+            ));
+          } else if (item.type === 'serum' || item.isSerum) {
             if (item.isOpenBookV2) {
               tx.add(createCloseOpenBookV2Ix(
                 item.pubkey || item.id,
                 userPubkey
               ));
+            } else if (item.canAutoSettle) {
+              const { instructions, ataCreationLamports } = await buildSerumAutoSettleAndCloseIxs(
+                connection,
+                item,
+                userPubkey
+              );
+              instructions.forEach(ix => tx.add(ix));
+              ataCreationCost += ataCreationLamports;
             } else {
               tx.add(createCloseSerumOpenOrdersIx(
                 item.pubkey || item.id,
@@ -1107,15 +1258,15 @@ export default function App() {
         const claimReimburseLamports = Math.max(sponsorInfo?.reimbursementLamports || 10000, 12000);
         const gasEstimate = useGaslessForThisBatch ? claimReimburseLamports : 5000;
 
-        // Protocol service fee (e.g. 20% of net recovered rent)
-        const netRentBase = Math.max(0, batchRent - gasEstimate);
+        // Protocol service fee (e.g. 20% of net recovered rent after ATA setup & gas)
+        const netRentBase = Math.max(0, batchRent - ataCreationCost - gasEstimate);
         const feeLamports = Math.floor(netRentBase * (feePct / 100));
         const applyProtocolFee = Boolean(
           feeWalletPubkey &&
           !feeWalletPubkey.equals(userPubkey) &&
           isMainnet &&
           feeLamports > 0 &&
-          (currentBalance + batchRent) >= (feeLamports + gasEstimate + 10000)
+          (currentBalance + batchRent - ataCreationCost) >= (feeLamports + gasEstimate + 10000)
         );
 
         if (applyProtocolFee) {
@@ -1149,7 +1300,7 @@ export default function App() {
         );
 
         completed++;
-        const netToUser = Math.max(0, batchRent - (applyProtocolFee ? feeLamports : 0) - gasEstimate);
+        const netToUser = Math.max(0, batchRent - ataCreationCost - (applyProtocolFee ? feeLamports : 0) - gasEstimate);
         totalLamportsToUser += netToUser;
         currentBalance += netToUser;
         setExecProgress(Math.round((completed / batches.length) * 100));

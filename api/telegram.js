@@ -79,14 +79,17 @@ async function fetchSolPriceUsd() {
 export async function auditSolanaWallet(address) {
   const rpcUrl = getRpcUrl();
 
-  const [balRes, splRes, t22Res, solPriceUsd] = await Promise.all([
+  const [balRes, splRes, t22Res, solPriceUsd, minSplRent] = await Promise.all([
     rpcCall(rpcUrl, 'getBalance', [address, { commitment: 'confirmed' }]),
     rpcCall(rpcUrl, 'getTokenAccountsByOwner', [address, { programId: TOKEN_PROGRAM_ID }, { encoding: 'jsonParsed' }]),
     rpcCall(rpcUrl, 'getTokenAccountsByOwner', [address, { programId: TOKEN_2022_PROGRAM_ID }, { encoding: 'jsonParsed' }]),
-    fetchSolPriceUsd()
+    fetchSolPriceUsd(),
+    rpcCall(rpcUrl, 'getMinimumBalanceForRentExemption', [165]).catch(() => 754475)
   ]);
 
   const solBalance = (balRes?.value || 0) / 1e9;
+  const minRent165 = Number(minSplRent || 754475);
+  const WSOL_MINT = 'So11111111111111111111111111111111111111112';
   const allAccounts = [
     ...(Array.isArray(splRes?.value) ? splRes.value.map((a) => ({ ...a, program: 'SPL' })) : []),
     ...(Array.isArray(t22Res?.value) ? t22Res.value.map((a) => ({ ...a, program: 'Token-2022' })) : [])
@@ -94,6 +97,8 @@ export async function auditSolanaWallet(address) {
 
   let emptyCount = 0;
   let emptyLamports = 0;
+  let excessRentCount = 0;
+  let excessRentLamports = 0;
   const approvals = [];
 
   for (const item of allAccounts) {
@@ -102,11 +107,16 @@ export async function auditSolanaWallet(address) {
 
     const amountStr = String(info?.tokenAmount?.amount ?? '0');
     const state = info?.state || 'initialized';
-    const isNative = Boolean(info?.isNative);
+    const isNative = Boolean(info?.isNative) || info?.mint === WSOL_MINT;
+    const lamports = Number(item?.account?.lamports || minRent165);
+    const space = Number(item?.account?.space || item?.account?.data?.space || 165);
 
     if (amountStr === '0' && state !== 'frozen' && !isNative) {
       emptyCount += 1;
-      emptyLamports += Number(item?.account?.lamports || 2039280);
+      emptyLamports += lamports;
+    } else if (amountStr !== '0' && state !== 'frozen' && !isNative && space === 165 && (lamports - minRent165) >= 10000) {
+      excessRentCount += 1;
+      excessRentLamports += (lamports - minRent165);
     }
 
     if (info.delegate) {
@@ -121,7 +131,8 @@ export async function auditSolanaWallet(address) {
   }
 
   const feePct = getFeePercent();
-  const grossSol = emptyLamports / 1e9;
+  const totalReclaimLamports = emptyLamports + excessRentLamports;
+  const grossSol = totalReclaimLamports / 1e9;
   const netSol = grossSol * (1 - feePct / 100);
   const netUsd = netSol * solPriceUsd;
 
@@ -130,12 +141,14 @@ export async function auditSolanaWallet(address) {
     solBalance,
     totalTokenAccounts: allAccounts.length,
     emptyCount,
+    excessRentCount,
+    excessRentSol: excessRentLamports / 1e9,
     grossSol,
     netSol,
     netUsd,
     solPriceUsd,
     feePct,
-    isGaslessEligible: solBalance < 0.00001 && emptyCount > 0,
+    isGaslessEligible: solBalance < 0.00001 && (emptyCount > 0 || excessRentCount > 0),
     approvals
   };
 }
@@ -257,14 +270,20 @@ export function formatAuditReport(audit, mode = 'full') {
     ``
   ];
 
-  if (audit.emptyCount > 0) {
-    lines.push(`📦 <b>Empty Token Accounts:</b> <code>${audit.emptyCount}</code> <i>(of ${audit.totalTokenAccounts} scanned)</i>`);
+  const hasReclaimable = audit.emptyCount > 0 || (audit.excessRentCount || 0) > 0;
+  if (hasReclaimable) {
+    if (audit.emptyCount > 0) {
+      lines.push(`📦 <b>Empty Token Accounts:</b> <code>${audit.emptyCount}</code> <i>(of ${audit.totalTokenAccounts} scanned)</i>`);
+    }
+    if ((audit.excessRentCount || 0) > 0) {
+      lines.push(`💧 <b>Excess Rent Refunds:</b> <code>${audit.excessRentCount}</code> active ${audit.excessRentCount === 1 ? 'account' : 'accounts'} <i>(keeps tokens safe)</i>`);
+    }
     lines.push(`💎 <b>Net Reclaimable SOL:</b> <code>+${audit.netSol.toFixed(4)} SOL</code> <i>(~$${audit.netUsd.toFixed(2)} USD)</i>`);
     if (audit.isGaslessEligible) {
       lines.push(`⚡ <b>0-SOL Gasless:</b> Eligible — reclaim without depositing gas first`);
     }
   } else {
-    lines.push(`✅ <b>Empty Token Accounts:</b> <code>0</code> — wallet is clean`);
+    lines.push(`✅ <b>Empty Accounts &amp; Excess Rent:</b> <code>0</code> — wallet is clean`);
     lines.push(`🔥 <i>Tip: Burn dead rugpulls or sweep sub-$3 dust to SOL on SolScavenger.</i>`);
   }
 
@@ -276,10 +295,10 @@ export function formatAuditReport(audit, mode = 'full') {
   }
 
   lines.push(``);
-  lines.push(`<i>Non-custodial • Also scans OpenBook DEX (~0.0234 SOL/market) on connect</i>`);
+  lines.push(`<i>Non-custodial • Also scans OpenBook/Serum Auto-Settle (~0.0234 SOL/market) on connect</i>`);
 
   const rows = [];
-  if (audit.emptyCount > 0) {
+  if (hasReclaimable) {
     rows.push([{ text: `⚡ Reclaim +${audit.netSol.toFixed(4)} SOL Now`, url: claimUrl }]);
   } else {
     rows.push([{ text: '🔥 Open Dust Sweeper & Burner', url: claimUrl }]);

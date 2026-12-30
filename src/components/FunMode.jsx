@@ -30,8 +30,13 @@ export default function FunMode({
   const [lastAuditTime, setLastAuditTime] = useState(0);
   const [auditValidationError, setAuditValidationError] = useState('');
 
-  const totalReclaimableSol = accounts.length > 0
-    ? accounts.reduce((sum, a) => sum + (a.lamports || 2039280), 0) / 1e9
+  const claimableAccounts = accounts.filter(a => !a.hasOpenOrders);
+  const excessRentCount = claimableAccounts.filter(a => a.isExcessRent || a.type === 'excess_rent').length;
+  const dexCount = claimableAccounts.filter(a => a.isSerum || a.type === 'serum').length;
+  const emptyAccountCount = claimableAccounts.length - excessRentCount - dexCount;
+
+  const totalReclaimableSol = claimableAccounts.length > 0
+    ? claimableAccounts.reduce((sum, a) => sum + (a.lamports || 754475), 0) / 1e9
     : 0;
 
   const parsedFeePct = Number(feePercent);
@@ -47,8 +52,8 @@ export default function FunMode({
     if (!walletConnected || isWatchOnly) {
       if (onConnectWallet) onConnectWallet();
       else openModal();
-    } else if (accounts.length > 0) {
-      onClaim(accounts);
+    } else if (claimableAccounts.length > 0) {
+      onClaim(claimableAccounts);
     } else {
       onReScan();
     }
@@ -359,14 +364,18 @@ export default function FunMode({
             {/* Connected Sub-line (only when connected) */}
             {walletConnected && !isScanning && (
               <div style={{ fontFamily: 'var(--font-ui)', fontSize: '13px', color: 'rgba(255, 255, 255, 0.6)', marginTop: '0.5rem' }}>
-                {accounts.length > 0
-                  ? `${accounts.length} empty ${accounts.length === 1 ? 'account' : 'accounts'} • ~$${totalUsd.toFixed(2)} USD net`
-                  : 'No empty token accounts found'}
+                {claimableAccounts.length > 0
+                  ? `${[
+                      emptyAccountCount > 0 ? `${emptyAccountCount} empty ${emptyAccountCount === 1 ? 'account' : 'accounts'}` : '',
+                      excessRentCount > 0 ? `${excessRentCount} excess rent ${excessRentCount === 1 ? 'refund' : 'refunds'}` : '',
+                      dexCount > 0 ? `${dexCount} DEX ${dexCount === 1 ? 'order' : 'orders'}` : ''
+                    ].filter(Boolean).join(' + ')} • ~$${totalUsd.toFixed(2)} USD net`
+                  : 'No reclaimable rent found'}
               </div>
             )}
 
             {/* Center Focal SolScavenger Chest Emblem (when unconnected or 0 accounts) */}
-            {(!walletConnected || accounts.length === 0) && (
+            {(!walletConnected || claimableAccounts.length === 0) && (
               <div style={{ margin: '2rem 0 2.15rem', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
                 <img
                   src="/solscavenger-icon.png"
@@ -382,8 +391,8 @@ export default function FunMode({
               </div>
             )}
 
-            {/* Connected Accounts Summary (only when connected & accounts > 0) */}
-            {walletConnected && accounts.length > 0 && (
+            {/* Connected Accounts Summary (only when connected & claimableAccounts > 0) */}
+            {walletConnected && claimableAccounts.length > 0 && (
               <div style={{ width: '100%', margin: '1.5rem 0 1.5rem', fontFamily: 'var(--font-ui)' }}>
                 {effectiveFeePct > 0 && (
                   <div style={{ fontSize: '12px', color: 'rgba(255, 255, 255, 0.5)', marginBottom: '0.65rem' }}>
@@ -404,7 +413,7 @@ export default function FunMode({
                     marginBottom: showAccountsList ? '0.65rem' : 0
                   }}
                 >
-                  {showAccountsList ? 'Hide account list' : `View ${accounts.length} accounts to close`}
+                  {showAccountsList ? 'Hide reclaim list' : `View ${claimableAccounts.length} reclaimable ${claimableAccounts.length === 1 ? 'item' : 'items'}`}
                 </button>
 
                 {showAccountsList && (
@@ -419,8 +428,9 @@ export default function FunMode({
                     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
                     fontSize: '11.5px'
                   }}>
-                    {accounts.map((acc, idx) => {
+                    {claimableAccounts.map((acc, idx) => {
                       const keyStr = acc.pubkey?.toBase58 ? acc.pubkey.toBase58() : String(acc.id || '');
+                      const tag = acc.isExcessRent ? 'RENT REFUND' : acc.isSerum ? (acc.canAutoSettle ? 'DEX AUTO-SETTLE' : 'DEX ORDER') : 'EMPTY';
                       return (
                         <div key={acc.id || idx} style={{
                           display: 'flex',
@@ -429,8 +439,8 @@ export default function FunMode({
                           borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
                           color: 'rgba(255, 255, 255, 0.78)'
                         }}>
-                          <span>#{idx + 1} {keyStr.slice(0, 6)}...{keyStr.slice(-6)}</span>
-                          <span style={{ color: '#94E448' }}>+{((acc.lamports || 2039280) / 1e9).toFixed(5)} SOL</span>
+                          <span>#{idx + 1} [{tag}] {keyStr.slice(0, 5)}...{keyStr.slice(-5)}</span>
+                          <span style={{ color: '#94E448' }}>+{((acc.lamports || 754475) / 1e9).toFixed(5)} SOL</span>
                         </div>
                       );
                     })}
@@ -450,8 +460,8 @@ export default function FunMode({
                 padding: '15px 22px',
                 borderRadius: '8px',
                 border: 'none',
-                background: !walletConnected || accounts.length > 0 ? '#94E448' : 'rgba(255, 255, 255, 0.12)',
-                color: !walletConnected || accounts.length > 0 ? '#0a1508' : '#FFFFFF',
+                background: !walletConnected || claimableAccounts.length > 0 ? '#94E448' : 'rgba(255, 255, 255, 0.12)',
+                color: !walletConnected || claimableAccounts.length > 0 ? '#0a1508' : '#FFFFFF',
                 fontSize: '12.5px',
                 fontWeight: 700,
                 letterSpacing: '0.03em',
@@ -463,17 +473,17 @@ export default function FunMode({
                 ? 'Connect Wallet'
                 : isScanning
                 ? 'Scanning...'
-                : isWatchOnly && accounts.length > 0
+                : isWatchOnly && claimableAccounts.length > 0
                 ? `Connect Wallet to Claim ${userNetSol.toFixed(4)} SOL`
                 : isWatchOnly
                 ? 'Connect Wallet'
-                : accounts.length > 0
+                : claimableAccounts.length > 0
                 ? `Claim ${userNetSol.toFixed(4)} SOL`
                 : 'Re-Scan Wallet'}
             </button>
 
-            {/* Secondary action only if connected & 0 empty accounts */}
-            {walletConnected && !isScanning && accounts.length === 0 && onSwitchToPro && (
+            {/* Secondary action only if connected & 0 reclaimable accounts */}
+            {walletConnected && !isScanning && claimableAccounts.length === 0 && onSwitchToPro && (
               <button
                 type="button"
                 onClick={() => { sound.playTick(); onSwitchToPro(); }}

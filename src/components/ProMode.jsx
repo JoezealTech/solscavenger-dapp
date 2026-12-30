@@ -409,13 +409,49 @@ export default function ProMode({
             </div>
           )}
 
+          {/* Excess Rent Refund Callout (2026 Solana Rent Reduction — WithdrawExcessLamports) */}
+          {proTab === 'accounts' && accounts.some(a => a.isExcessRent) && (() => {
+            const excessItems = accounts.filter(a => a.isExcessRent);
+            const totalExcessSol = excessItems.reduce((s, a) => s + (a.solRent || 0), 0);
+            const totalExcessUsd = (totalExcessSol * (solPriceUsd || 145)).toFixed(2);
+            return (
+              <div style={{
+                marginBottom: '0.85rem',
+                padding: '0.85rem 1rem',
+                borderRadius: '4px',
+                border: '1px solid rgba(56, 189, 248, 0.5)',
+                background: 'rgba(12, 74, 110, 0.3)',
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: '10px',
+              }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" strokeWidth="2" style={{ flexShrink: 0, marginTop: '2px' }}><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="font-header" style={{ fontSize: '9px', color: '#38bdf8', marginBottom: '4px', letterSpacing: '0.04em' }}>
+                    SOLANA RENT REFUND DETECTED (KEEPS TOKENS SAFE)
+                  </div>
+                  <div style={{ fontSize: '12px', color: '#bae6fd', lineHeight: '1.6' }}>
+                    Found <strong style={{ color: '#38bdf8' }}>{excessItems.length} active token {excessItems.length === 1 ? 'account' : 'accounts'}</strong> with{' '}
+                    <strong style={{ color: '#38bdf8' }}>+{totalExcessSol.toFixed(4)} SOL (≈ ${totalExcessUsd})</strong> in withdrawable excess rent.
+                    Reclaiming withdraws only the surplus SOL — your tokens stay 100% untouched.
+                  </div>
+                </div>
+                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                  <div className="font-header" style={{ fontSize: '13px', color: '#38bdf8' }}>+{totalExcessSol.toFixed(4)} SOL</div>
+                  <div style={{ fontSize: '10px', color: 'rgba(255,255,255,0.5)' }}>rent refund</div>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* OpenBook Mega-Rent Callout — shown when high-value DEX accounts are detected */}
           {proTab === 'accounts' && accounts.some(a => a.isSerum) && (() => {
             const serumAccounts = accounts.filter(a => a.isSerum);
             const totalSerumSol = serumAccounts.reduce((s, a) => s + (a.solRent || 0.02334), 0);
             const totalSerumUsd = (totalSerumSol * (solPriceUsd || 145)).toFixed(2);
             const cleanCount = serumAccounts.filter(a => a.isClean).length;
-            const unsettledCount = serumAccounts.length - cleanCount;
+            const autoSettleCount = serumAccounts.filter(a => a.canAutoSettle).length;
+            const openOrdersCount = serumAccounts.filter(a => a.hasOpenOrders).length;
             return (
               <div style={{
                 marginBottom: '1rem',
@@ -435,9 +471,9 @@ export default function ProMode({
                   <div style={{ fontSize: '12px', color: '#a7f3d0', lineHeight: '1.6' }}>
                     Found <strong style={{ color: '#34d399' }}>{serumAccounts.length} OpenBook/Serum</strong> order account{serumAccounts.length !== 1 ? 's' : ''} locking{' '}
                     <strong style={{ color: '#34d399' }}>{totalSerumSol.toFixed(4)} SOL (≈ ${totalSerumUsd})</strong>.{' '}
-                    Each account holds <strong>~0.023 SOL</strong> — that&apos;s <strong>11× more</strong> than a standard token account!
-                    {cleanCount > 0 && <span> <strong style={{ color: '#10b981' }}>{cleanCount} ready to close instantly.</strong></span>}
-                    {unsettledCount > 0 && <span style={{ color: '#fcd34d' }}> {unsettledCount} have unsettled balances (settle on DEX first).</span>}
+                    {cleanCount > 0 && <span><strong style={{ color: '#10b981' }}>{cleanCount} ready to close instantly.</strong> </span>}
+                    {autoSettleCount > 0 && <span><strong style={{ color: '#34d399' }}>{autoSettleCount} ready for 1-click Auto-Settle + Close</strong> (returns settled tokens + SOL rent in 1 tx). </span>}
+                    {openOrdersCount > 0 && <span style={{ color: '#fcd34d' }}>{openOrdersCount} have active limit orders (cancel on DEX first).</span>}
                   </div>
                 </div>
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
@@ -486,7 +522,7 @@ export default function ProMode({
                   >
                     {/* Big Circular Avatar with MARKED FOR BURN Overlay */}
                     <div className="si-circle-avatar-wrap">
-                      {item.isSerum ? (
+                      {item.isExcessRent ? (
                         <div className="si-circle-avatar-dex font-header" style={{
                           display: 'flex',
                           flexDirection: 'column',
@@ -494,17 +530,37 @@ export default function ProMode({
                           justifyContent: 'center',
                           width: '100%',
                           height: '100%',
-                          background: item.hasUnsettled ? '#3b1202' : '#043828',
-                          border: item.hasUnsettled ? '2px solid #f59e0b' : '2px solid #10b981',
+                          background: '#082f49',
+                          border: '2px solid #38bdf8',
                           borderRadius: '50%',
-                          color: item.hasUnsettled ? '#fcd34d' : '#34d399',
-                          fontSize: '10px',
+                          color: '#7dd3fc',
+                          fontSize: '9px',
                           fontWeight: 'bold',
                           textAlign: 'center',
                           lineHeight: '1.2'
                         }}>
-                          <span style={{ fontSize: '12px' }}>{item.hasUnsettled ? '!' : 'DEX'}</span>
-                          <span>{item.hasUnsettled ? 'UNSETTLED' : 'ORDER'}</span>
+                          <span style={{ fontSize: '11px' }}>RENT</span>
+                          <span>REFUND</span>
+                        </div>
+                      ) : item.isSerum ? (
+                        <div className="si-circle-avatar-dex font-header" style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '100%',
+                          height: '100%',
+                          background: item.hasOpenOrders ? '#3b1202' : '#043828',
+                          border: item.hasOpenOrders ? '2px solid #f59e0b' : '2px solid #10b981',
+                          borderRadius: '50%',
+                          color: item.hasOpenOrders ? '#fcd34d' : '#34d399',
+                          fontSize: '9px',
+                          fontWeight: 'bold',
+                          textAlign: 'center',
+                          lineHeight: '1.2'
+                        }}>
+                          <span style={{ fontSize: '11px' }}>{item.hasOpenOrders ? '!' : 'DEX'}</span>
+                          <span>{item.hasOpenOrders ? 'OPEN ORD' : item.canAutoSettle ? 'SETTLE+CLS' : 'ORDER'}</span>
                         </div>
                       ) : item.type === 'domain' ? (
                         <div className="si-circle-avatar-dex font-header" style={{
@@ -580,7 +636,7 @@ export default function ProMode({
                       {/* Pixel Art "FAILED TO LOAD" Fallback */}
                       <div
                         className="si-circle-avatar-fallback font-header"
-                        style={{ display: (item.logoURI || item.isSerum || item.type === 'domain' || proTab === 'lp' || proTab === 'unknown') ? 'none' : 'flex' }}
+                        style={{ display: (item.logoURI || item.isExcessRent || item.isSerum || item.type === 'domain' || proTab === 'lp' || proTab === 'unknown') ? 'none' : 'flex' }}
                       >
                         <div className="si-fallback-line">METADATA</div>
                         <div className="si-fallback-line">FAILED</div>
@@ -640,8 +696,10 @@ export default function ProMode({
                           ? `${formatBalance(item.amount, item.decimals, item.uiAmount)} LP SHARES`
                           : proTab === 'unknown'
                           ? `${formatBalance(item.amount, item.decimals, item.uiAmount)} UNPARSED`
+                          : item.isExcessRent
+                          ? 'KEEPS TOKENS SAFE'
                           : item.isSerum
-                          ? (item.hasUnsettled ? 'SETTLE FIRST' : 'READY TO CLOSE')
+                          ? (item.hasOpenOrders ? 'CANCEL ORDERS FIRST' : item.canAutoSettle ? '1-CLICK SETTLE+CLOSE' : 'READY TO CLOSE')
                           : proTab === 'accounts'
                           ? '0 BALANCE'
                           : `${formatBalance(item.amount, item.decimals, item.uiAmount)} ${item.symbol || ''}`}

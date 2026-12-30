@@ -1,7 +1,12 @@
 import * as solanaWeb3 from '@solana/web3.js';
+import {
+  getAssociatedTokenAddressSync,
+  createAssociatedTokenAccountIdempotentInstruction
+} from '@solana/spl-token';
 import { CONFIG } from '../config';
 
 const FALLBACK_RPC_URL = CONFIG.RPC_ENDPOINTS?.mainnet || 'https://api.mainnet-beta.solana.com';
+const TOKEN_PROGRAM_ID = new solanaWeb3.PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
 
 // Complete list of known Serum & OpenBook DEX Program IDs on Solana
 // Each OpenOrders account locks ~0.02336 SOL (3228 bytes) in rent deposit
@@ -113,6 +118,79 @@ export function createCloseSerumOpenOrdersIx(openOrdersPubkey, ownerPubkey, dest
 }
 
 /**
+ * Builds atomic [CreateATAIdempotent (if missing), SettleFunds, CloseOpenOrders] instructions
+ * for a Serum v3 / OpenBook v1 OpenOrders account whose unsettled balances are 100% free
+ * (baseTokenFree === baseTokenTotal && quoteTokenFree === quoteTokenTotal).
+ */
+export async function buildSerumAutoSettleAndCloseIxs(connection, item, ownerPubkey) {
+  const owner = ensurePk(ownerPubkey);
+  const openOrders = ensurePk(item.pubkey || item.id);
+  const market = ensurePk(item.market || item.marketStr);
+  const prog = ensurePk(item.programId) || DEX_PROGRAMS[0].programId;
+
+  const marketInfo = await connection.getAccountInfo(market, 'confirmed');
+  if (!marketInfo || !marketInfo.data || marketInfo.data.length < 197) {
+    throw new Error('Could not load Serum/OpenBook market state for auto-settle.');
+  }
+
+  const d = decodeAccountData(marketInfo.data);
+  const nonce = d.readBigUInt64LE(45);
+  const baseMint = new solanaWeb3.PublicKey(d.slice(53, 85));
+  const quoteMint = new solanaWeb3.PublicKey(d.slice(85, 117));
+  const baseVault = new solanaWeb3.PublicKey(d.slice(117, 149));
+  const quoteVault = new solanaWeb3.PublicKey(d.slice(165, 197));
+
+  const nonceBuf = new Uint8Array(8);
+  new DataView(nonceBuf.buffer).setBigUint64(0, nonce, true);
+  const vaultSigner = solanaWeb3.PublicKey.createProgramAddressSync(
+    [market.toBuffer(), nonceBuf],
+    prog
+  );
+
+  const baseAta = getAssociatedTokenAddressSync(baseMint, owner);
+  const quoteAta = getAssociatedTokenAddressSync(quoteMint, owner);
+
+  const [existingAtas, minAtaRent] = await Promise.all([
+    connection.getMultipleAccountsInfo([baseAta, quoteAta], 'confirmed').catch(() => [null, null]),
+    connection.getMinimumBalanceForRentExemption(165).catch(() => 754475)
+  ]);
+
+  const instructions = [];
+  let ataCreationLamports = 0;
+
+  if (!existingAtas?.[0]) {
+    instructions.push(createAssociatedTokenAccountIdempotentInstruction(owner, baseAta, owner, baseMint));
+    ataCreationLamports += minAtaRent;
+  }
+  if (!existingAtas?.[1] && !quoteAta.equals(baseAta)) {
+    instructions.push(createAssociatedTokenAccountIdempotentInstruction(owner, quoteAta, owner, quoteMint));
+    ataCreationLamports += minAtaRent;
+  }
+
+  // Serum v3 / OpenBook v1 SettleFunds (version 0, variant 5)
+  instructions.push(new solanaWeb3.TransactionInstruction({
+    programId: prog,
+    keys: [
+      { pubkey: market, isSigner: false, isWritable: true },
+      { pubkey: openOrders, isSigner: false, isWritable: true },
+      { pubkey: owner, isSigner: true, isWritable: false },
+      { pubkey: baseVault, isSigner: false, isWritable: true },
+      { pubkey: quoteVault, isSigner: false, isWritable: true },
+      { pubkey: baseAta, isSigner: false, isWritable: true },
+      { pubkey: quoteAta, isSigner: false, isWritable: true },
+      { pubkey: vaultSigner, isSigner: false, isWritable: false },
+      { pubkey: TOKEN_PROGRAM_ID, isSigner: false, isWritable: false }
+    ],
+    data: new Uint8Array([0, 5, 0, 0, 0])
+  }));
+
+  // Serum v3 / OpenBook v1 CloseOpenOrders (version 0, variant 14)
+  instructions.push(createCloseSerumOpenOrdersIx(openOrders, owner, owner, market, prog));
+
+  return { instructions, ataCreationLamports };
+}
+
+/**
  * Creates the official closeOpenOrdersAccount instruction for OpenBook DEX v2.
  * Anchor instruction discriminator: sha256("global:close_open_orders_account")[0..8] = [176, 74, 115, 210, 54, 179, 91, 103]
  * Accounts:
@@ -174,16 +252,20 @@ export async function fetchDexOpenOrdersAccounts(connection, ownerPublicKey) {
 
     for (const conn of connectionsToTry) {
       try {
+        const filters = [
+          {
+            memcmp: {
+              offset: dex.ownerOffset,
+              bytes: owner.toBase58()
+            }
+          }
+        ];
+        if (dex.type === 'serum_v3') {
+          filters.unshift({ dataSize: 3228 });
+        }
         accounts = await conn.getProgramAccounts(dex.programId, {
           dataSlice: { offset: 0, length: 110 },
-          filters: [
-            {
-              memcmp: {
-                offset: dex.ownerOffset,
-                bytes: owner.toBase58()
-              }
-            }
-          ]
+          filters
         });
         if (accounts) break; // succeeded
       } catch (err) {
@@ -220,16 +302,28 @@ export async function fetchDexOpenOrdersAccounts(connection, ownerPublicKey) {
         const marketBytes = dataBuf.slice(dex.marketOffset, dex.marketOffset + 32);
         const marketPubkey = new solanaWeb3.PublicKey(marketBytes);
 
+        // Validate Serum v3 / OpenBook v1 magic header & OpenOrders flags
         let isClean = true;
         let hasUnsettled = false;
+        let hasOpenOrders = false;
+        let canAutoSettle = false;
+        let baseTokenFree = 0n;
         let baseTokenTotal = 0n;
+        let quoteTokenFree = 0n;
         let quoteTokenTotal = 0n;
 
         if (dex.type === 'serum_v3' && dataBuf.length >= 109) {
+          const flags = dataBuf.readBigUInt64LE(5);
+          // Bit 0 = initialized (1), Bit 2 = openOrders (4)
+          if ((flags & 5n) !== 5n) continue;
+          baseTokenFree = dataBuf.readBigUInt64LE(77);
           baseTokenTotal = dataBuf.readBigUInt64LE(85);
+          quoteTokenFree = dataBuf.readBigUInt64LE(93);
           quoteTokenTotal = dataBuf.readBigUInt64LE(101);
           isClean = baseTokenTotal === 0n && quoteTokenTotal === 0n;
+          hasOpenOrders = (baseTokenTotal > baseTokenFree) || (quoteTokenTotal > quoteTokenFree);
           hasUnsettled = !isClean;
+          canAutoSettle = !isClean && !hasOpenOrders;
         }
 
         const lamports = item.account.lamports || 23357760;
@@ -249,7 +343,11 @@ export async function fetchDexOpenOrdersAccounts(connection, ownerPublicKey) {
           solRent,
           isClean,
           hasUnsettled,
+          hasOpenOrders,
+          canAutoSettle,
+          baseTokenFree: baseTokenFree.toString(),
           baseTokenTotal: baseTokenTotal.toString(),
+          quoteTokenFree: quoteTokenFree.toString(),
           quoteTokenTotal: quoteTokenTotal.toString()
         });
       } catch (parseErr) {
